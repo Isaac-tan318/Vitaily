@@ -1,143 +1,234 @@
-import { Ionicons } from '@expo/vector-icons';
-import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
-import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useFocusEffect } from '@react-navigation/native';
+import React, { useCallback, useMemo, useRef } from 'react';
+import {
+  Animated,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  View,
+  useColorScheme,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import PrimaryButton from '../components/PrimaryButton';
-import TrendChart, { type TrendDataPoint } from '../components/TrendChart';
+import type { MetricReading } from '../api/types';
+import TrendChart from '../components/charts/TrendChart';
+import GradientBackdrop from '../components/layout/GradientBackdrop';
+import GlassPanel from '../components/ui/GlassPanel';
+import GlowButton from '../components/ui/GlowButton';
+import MetricCard from '../components/ui/MetricCard';
+import { useSession } from '../providers/SessionProvider';
+import { createTheme } from '../theme/tokens';
 import type { RootTabParamList } from '../navigation/types';
-import { palette } from '../theme/palette';
 
-const trendData: TrendDataPoint[] = [
-  { label: 'Mon', heartRate: 71, breathingRate: 15, stress: 4 },
-  { label: 'Tue', heartRate: 73, breathingRate: 16, stress: 5 },
-  { label: 'Wed', heartRate: 70, breathingRate: 14, stress: 4 },
-  { label: 'Thu', heartRate: 74, breathingRate: 16, stress: 6 },
-  { label: 'Fri', heartRate: 72, breathingRate: 15, stress: 5 },
-  { label: 'Sat', heartRate: 69, breathingRate: 14, stress: 3 },
-  { label: 'Sun', heartRate: 75, breathingRate: 17, stress: 6 },
-];
+type Props = BottomTabScreenProps<RootTabParamList, 'Home'>;
 
-export default function HomeDashboardScreen({
-  navigation,
-}: BottomTabScreenProps<RootTabParamList, 'Home'>) {
-  const handleStartCheckIn = () => {
-    navigation.navigate('CheckIn', {
-      screen: 'Disclaimer',
-    });
-  };
+export default function HomeDashboardScreen({ navigation }: Props) {
+  const { dashboard, refreshDashboard } = useSession();
+  const theme = createTheme(useColorScheme());
+  const scrollY = useRef(new Animated.Value(0)).current;
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshDashboard().catch(() => undefined);
+    }, [refreshDashboard]),
+  );
+
+  const latestMetrics = useMemo<MetricReading[]>(
+    () => dashboard?.latestCheckIn?.metrics?.slice(0, 4) ?? [],
+    [dashboard],
+  );
+
+  const parallaxTranslate = scrollY.interpolate({
+    inputRange: [0, 160],
+    outputRange: [0, -22],
+    extrapolate: 'clamp',
+  });
+  const reflectionTranslate = scrollY.interpolate({
+    inputRange: [0, 220],
+    outputRange: [-28, 20],
+    extrapolate: 'clamp',
+  });
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <View style={styles.heroCard}>
-        <View style={styles.heroBadge}>
-          <Ionicons name="leaf-outline" size={18} color={palette.primary} />
-          <Text style={styles.heroBadgeText}>Daily wellness summary</Text>
-        </View>
+    <GradientBackdrop>
+      <SafeAreaView style={styles.safeArea}>
+        <Animated.ScrollView
+          contentContainerStyle={styles.content}
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+            useNativeDriver: true,
+          })}
+          refreshControl={<RefreshControl refreshing={false} onRefresh={refreshDashboard} tintColor={theme.colors.accent} />}
+          scrollEventThrottle={16}
+          showsVerticalScrollIndicator={false}>
+          <Animated.View style={{ transform: [{ translateY: parallaxTranslate }] }}>
+            <GlassPanel style={styles.heroCard}>
+              <Animated.View
+                pointerEvents="none"
+                style={[styles.heroReflection, { transform: [{ translateY: reflectionTranslate }] }]}>
+                <LinearGradient
+                  colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.26)', 'rgba(255,255,255,0)']}
+                  end={{ x: 1, y: 1 }}
+                  start={{ x: 0, y: 0 }}
+                  style={StyleSheet.absoluteFill}
+                />
+              </Animated.View>
+              <Text style={[styles.eyebrow, { color: theme.colors.accent }]}>Daily Vital Check-In</Text>
+              <Text style={[styles.greeting, { color: theme.colors.text }]}>
+                Welcome back, {dashboard?.user.firstName ?? 'there'}.
+              </Text>
+              <Text style={[styles.subtitle, { color: theme.colors.textMuted }]}>
+                {dashboard?.latestAdvisory?.headline ??
+                  'Capture one minute of video, voice, and self-report data to refresh your trends and advisory.'}
+              </Text>
 
-        <Text style={styles.greeting}>Welcome back to Vitaily</Text>
-        <Text style={styles.subtitle}>
-          Track trends over time with a quick multimodal check-in that combines camera, audio,
-          and self-reported context.
-        </Text>
+              <View style={styles.heroStats}>
+                <View style={[styles.heroStat, { backgroundColor: theme.colors.surfaceStrong }]}>
+                  <Text style={[styles.heroStatValue, { color: theme.colors.text }]}>
+                    {dashboard?.user.streakDays ?? 0}
+                  </Text>
+                  <Text style={[styles.heroStatLabel, { color: theme.colors.textSoft }]}>day streak</Text>
+                </View>
+                <View style={[styles.heroStat, { backgroundColor: theme.colors.surfaceStrong }]}>
+                  <Text style={[styles.heroStatValue, { color: theme.colors.text }]}>
+                    {Math.round((dashboard?.stats.averageConfidence ?? 0.76) * 100)}%
+                  </Text>
+                  <Text style={[styles.heroStatLabel, { color: theme.colors.textSoft }]}>avg confidence</Text>
+                </View>
+              </View>
 
-        <PrimaryButton title="Start Daily Check-In" onPress={handleStartCheckIn} />
-      </View>
+              <GlowButton
+                label="Start today's check-in"
+                onPress={() => navigation.navigate('CheckIn', { screen: 'CheckInIntro' })}
+              />
+            </GlassPanel>
+          </Animated.View>
 
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>7-Day Trend Snapshot</Text>
-        <Text style={styles.sectionBody}>
-          Mock trend data across heart rate, breathing rate, and stress so you can preview how the
-          dashboard feels.
-        </Text>
-        <TrendChart data={trendData} />
-      </View>
+          {dashboard?.alerts?.length ? (
+            <GlassPanel>
+              <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Trend alert</Text>
+              <Text style={[styles.alertTitle, { color: theme.colors.text }]}>
+                {dashboard.alerts[0].title}
+              </Text>
+              <Text style={[styles.alertBody, { color: theme.colors.textMuted }]}>
+                {dashboard.alerts[0].body}
+              </Text>
+            </GlassPanel>
+          ) : null}
 
-      <View style={styles.card}>
-        <View style={styles.advisoryHeader}>
-          <Ionicons name="sparkles-outline" size={20} color={palette.accent} />
-          <Text style={styles.sectionTitle}>Latest Advisory</Text>
-        </View>
+          <TrendChart data={dashboard?.trends ?? []} />
 
-        <Text style={styles.advisoryTitle}>Steady habits support steadier signals.</Text>
-        <Text style={styles.sectionBody}>
-          A short walk, a glass of water, and two slower breathing cycles can be a helpful reset if
-          your afternoon stress trend starts to climb.
-        </Text>
-      </View>
-    </ScrollView>
+          {latestMetrics.length ? (
+            <View style={styles.metricGrid}>
+              {latestMetrics.map((metric) => (
+                <MetricCard key={metric.key} metric={metric} />
+              ))}
+            </View>
+          ) : null}
+
+          <GlassPanel>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Latest advisory</Text>
+            <Text style={[styles.advisoryHeadline, { color: theme.colors.text }]}>
+              {dashboard?.latestAdvisory?.headline ?? 'No advisory yet'}
+            </Text>
+            <Text style={[styles.advisoryBody, { color: theme.colors.textMuted }]}>
+              {dashboard?.latestAdvisory?.primaryAdvisory ??
+                'Complete your first check-in to generate a personalized advisory from the latest structured signals.'}
+            </Text>
+          </GlassPanel>
+        </Animated.ScrollView>
+      </SafeAreaView>
+    </GradientBackdrop>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    backgroundColor: palette.background,
+  safeArea: {
     flex: 1,
   },
   content: {
-    gap: 20,
+    gap: 18,
     padding: 20,
-    paddingBottom: 36,
+    paddingBottom: 120,
   },
   heroCard: {
-    backgroundColor: palette.primaryDeep,
-    borderRadius: 28,
-    gap: 16,
-    padding: 22,
+    marginTop: 10,
+    overflow: 'hidden',
   },
-  heroBadge: {
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    backgroundColor: palette.white,
-    borderRadius: 999,
-    flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+  heroReflection: {
+    height: 140,
+    left: -40,
+    position: 'absolute',
+    top: -84,
+    width: '145%',
   },
-  heroBadgeText: {
-    color: palette.primary,
-    fontSize: 13,
-    fontWeight: '700',
+  eyebrow: {
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 2,
+    textTransform: 'uppercase',
   },
   greeting: {
-    color: palette.white,
-    fontSize: 30,
+    fontSize: 36,
     fontWeight: '800',
-    lineHeight: 36,
+    letterSpacing: -1.2,
+    lineHeight: 40,
+    marginTop: 18,
   },
   subtitle: {
-    color: '#D6E8EA',
     fontSize: 15,
     lineHeight: 23,
+    marginBottom: 20,
+    marginTop: 14,
   },
-  card: {
-    backgroundColor: palette.surface,
-    borderColor: palette.border,
-    borderRadius: 28,
-    borderWidth: 1,
-    gap: 14,
-    padding: 20,
+  heroStats: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 18,
   },
-  sectionTitle: {
-    color: palette.text,
-    fontSize: 22,
+  heroStat: {
+    borderRadius: 20,
+    flex: 1,
+    padding: 16,
+  },
+  heroStatValue: {
+    fontSize: 24,
     fontWeight: '800',
   },
-  sectionBody: {
-    color: palette.mutedText,
-    fontSize: 15,
+  heroStatLabel: {
+    fontSize: 12,
+    marginTop: 6,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    marginBottom: 10,
+  },
+  alertTitle: {
+    fontSize: 16,
+    fontWeight: '700',
     lineHeight: 22,
   },
-  advisoryHeader: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 10,
+  alertBody: {
+    fontSize: 14,
+    lineHeight: 21,
+    marginTop: 8,
   },
-  advisoryTitle: {
-    color: palette.text,
+  metricGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    justifyContent: 'space-between',
+  },
+  advisoryHeadline: {
     fontSize: 18,
     fontWeight: '700',
     lineHeight: 24,
+  },
+  advisoryBody: {
+    fontSize: 15,
+    lineHeight: 23,
+    marginTop: 10,
   },
 });

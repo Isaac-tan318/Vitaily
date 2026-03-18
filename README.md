@@ -1,50 +1,85 @@
-# Welcome to your Expo app 👋
+# Vitaily
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Vitaily is a cloud-native hackathon app for daily phone-based wellness check-ins. The repo contains:
 
-## Get started
+- Expo React Native mobile app
+- FastAPI backend
+- Python ML worker
+- Azure Bicep deployment assets
+- Judge delivery page template
 
-1. Install dependencies
+## Repo Layout
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```text
+.
+├── App.tsx
+├── backend
+│   ├── api
+│   └── worker
+├── infra/azure
+├── judge
+└── src
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## Azure-First Run
 
-## Learn more
+1. Fill the Azure parameters file:
 
-To learn more about developing your project with Expo, look at the following resources:
+```bash
+nano infra/azure/parameters.example.json
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+2. Deploy Azure and build the backend images:
 
-## Join the community
+```bash
+npm run deploy:azure
+```
 
-Join our community of developers creating universal apps.
+3. Put the printed Azure API URL into `.env`:
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```env
+EXPO_PUBLIC_API_URL=https://YOUR_API_FQDN.azurecontainerapps.io
+```
+
+4. Install mobile dependencies and run the app locally:
+
+```bash
+npm install
+npm run ios:dev
+```
+
+Full setup instructions live in:
+
+- [`docs/SETUP.md`](/Users/jafanz/Documents/swyft/Vitaily/docs/SETUP.md)
+
+## Required Credentials
+
+- Expo app vars in [`/.env.example`](/Users/jafanz/Documents/swyft/Vitaily/.env.example)
+- Azure deployment params in [`infra/azure/parameters.example.json`](/Users/jafanz/Documents/swyft/Vitaily/infra/azure/parameters.example.json)
+
+The full-stack credentials you will actually source are:
+
+- Google OAuth client IDs
+- Apple bundle ID / Sign In with Apple capability
+- OpenRouter API key
+- Azure subscription + resource group
+- PostgreSQL admin username/password
+- JWT secret
+- Demo access code
+
+## Mac App Run
+
+- iOS simulator: `npm run ios:dev`
+- Android emulator: `npm run android:dev`
+
+## Judge Delivery
+
+- Android APK: host it from Azure Blob Storage and put the link into [`judge/index.html`](/Users/jafanz/Documents/swyft/Vitaily/judge/index.html)
+- iOS: distribute via TestFlight
+- Demo account: seeded automatically through the demo access code
+
+## Notes
+
+- Official flow: app local, backend Azure.
+- The worker runs on Python 3.12 because `mediapipe` support currently tops out below the host Python version.
+- OpenRouter is used for the hackathon advisory engine, with Azure used for runtime, storage, telemetry, queueing, and data.

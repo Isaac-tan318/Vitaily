@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vitaily Judge Access</title>
+    <style>
+      :root {
+        --bg: linear-gradient(160deg, #fff7fb, #fde8f5, #f6d8ea);
+        --text: #230815;
+        --muted: #69485b;
+        --card: rgba(255, 255, 255, 0.72);
+        --border: rgba(80, 18, 56, 0.08);
+      }
+      * { box-sizing: border-box; }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+        margin: 0;
+        min-height: 100vh;
+        padding: 48px 20px;
+      }
+      .shell {
+        margin: 0 auto;
+        max-width: 840px;
+      }
+      .card {
+        backdrop-filter: blur(22px);
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 28px;
+        box-shadow: 0 24px 60px rgba(93, 24, 70, 0.12);
+        margin-bottom: 18px;
+        padding: 24px;
+      }
+      h1 { font-size: 52px; letter-spacing: -0.04em; margin: 0 0 12px; }
+      h2 { font-size: 24px; margin: 0 0 12px; }
+      p, li { color: var(--muted); font-size: 16px; line-height: 1.6; }
+      a.button {
+        background: #7f1a51;
+        border-radius: 999px;
+        color: #fff;
+        display: inline-block;
+        margin-right: 10px;
+        margin-top: 10px;
+        padding: 14px 20px;
+        text-decoration: none;
+      }
+      code {
+        background: rgba(35, 8, 21, 0.06);
+        border-radius: 8px;
+        padding: 2px 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="shell">
+      <section class="card">
+        <h1>Vitaily</h1>
+        <p>
+          Judge build access for the Daily Vital Check-In demo. Install the mobile app, sign in with
+          the provided demo account, and complete a one-minute check-in.
+        </p>
+        <a class="button" href="APK_URL_HERE">Install Android APK</a>
+        <a class="button" href="TESTFLIGHT_URL_HERE">Open TestFlight Build</a>
+      </section>
+
+      <section class="card">
+        <h2>Demo Credentials</h2>
+        <p>Demo access code: <code>vitaily-demo</code></p>
+        <p>Sign in from the onboarding screen with the demo account option.</p>
+      </section>
+
+      <section class="card">
+        <h2>How To Test</h2>
+        <ol>
+          <li>Open the app and sign in.</li>
+          <li>Review the seeded 7-day dashboard.</li>
+          <li>Run a live daily check-in with video, voice, and self-report.</li>
+          <li>Wait for processing and review the updated advisory and alerts.</li>
+        </ol>
+      </section>
+    </main>
+  </body>
+  </html>

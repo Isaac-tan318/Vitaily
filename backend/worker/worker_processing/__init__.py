@@ -1,0 +1,1 @@
+"""Worker signal-processing package."""

@@ -1,0 +1,1 @@
+"""Vitaily worker package."""

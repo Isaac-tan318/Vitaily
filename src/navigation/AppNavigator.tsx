@@ -1,106 +1,176 @@
 import { Ionicons } from '@expo/vector-icons';
-import {
-  DefaultTheme,
-  NavigationContainer,
-  type Theme,
-} from '@react-navigation/native';
+import { DefaultTheme, NavigationContainer, Theme } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React from 'react';
+import { ActivityIndicator, StyleSheet, View, useColorScheme } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import CaptureScreen from '../screens/CaptureScreen';
-import DisclaimerSafetyScreen from '../screens/DisclaimerSafetyScreen';
+import { useSession } from '../providers/SessionProvider';
+import CheckInIntroScreen from '../screens/CheckInIntroScreen';
+import ConsentScreen from '../screens/ConsentScreen';
 import HomeDashboardScreen from '../screens/HomeDashboardScreen';
-import ResultsAdvisoryScreen from '../screens/ResultsAdvisoryScreen';
+import OnboardingScreen from '../screens/OnboardingScreen';
+import ProcessingScreen from '../screens/ProcessingScreen';
+import ResultsScreen from '../screens/ResultsScreen';
 import SelfReportScreen from '../screens/SelfReportScreen';
-import { palette } from '../theme/palette';
-import type { CheckInStackParamList, RootTabParamList } from './types';
+import SettingsScreen from '../screens/SettingsScreen';
+import SurveyScreen from '../screens/SurveyScreen';
+import VideoCaptureScreen from '../screens/VideoCaptureScreen';
+import VoiceCaptureScreen from '../screens/VoiceCaptureScreen';
+import { createTheme } from '../theme/tokens';
+import type {
+  AuthStackParamList,
+  CheckInStackParamList,
+  RootTabParamList,
+} from './types';
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
+const AuthStack = createNativeStackNavigator<AuthStackParamList>();
 const CheckInStack = createNativeStackNavigator<CheckInStackParamList>();
 
-const navigationTheme: Theme = {
-  ...DefaultTheme,
-  colors: {
-    ...DefaultTheme.colors,
-    background: palette.background,
-    border: palette.border,
-    card: palette.surface,
-    primary: palette.primary,
-    text: palette.text,
-  },
-};
+function AuthNavigator() {
+  return (
+    <AuthStack.Navigator
+      screenOptions={{
+        animation: 'fade_from_bottom',
+        headerShown: false,
+      }}>
+      <AuthStack.Screen component={OnboardingScreen} name="Onboarding" />
+      <AuthStack.Screen component={ConsentScreen} name="Consent" />
+    </AuthStack.Navigator>
+  );
+}
+
+function SurveyNavigator() {
+  return (
+    <AuthStack.Navigator screenOptions={{ headerShown: false }}>
+      <AuthStack.Screen component={SurveyScreen} name="Survey" />
+    </AuthStack.Navigator>
+  );
+}
 
 function CheckInNavigator() {
+  const theme = createTheme(useColorScheme());
+
   return (
     <CheckInStack.Navigator
-      initialRouteName="Disclaimer"
       screenOptions={{
         animation: 'slide_from_right',
-        contentStyle: {
-          backgroundColor: palette.background,
-        },
         headerShadowVisible: false,
-        headerStyle: {
-          backgroundColor: palette.background,
-        },
-        headerTintColor: palette.primaryDeep,
+        headerTransparent: true,
+        headerTintColor: theme.colors.text,
         headerTitleStyle: {
-          color: palette.text,
+          color: theme.colors.text,
           fontWeight: '700',
         },
       }}>
       <CheckInStack.Screen
-        component={DisclaimerSafetyScreen}
-        name="Disclaimer"
-        options={{ title: 'Disclaimer & Safety' }}
+        component={CheckInIntroScreen}
+        name="CheckInIntro"
+        options={{ title: 'Daily Check-In' }}
       />
-      <CheckInStack.Screen component={CaptureScreen} name="Capture" options={{ title: 'Capture' }} />
+      <CheckInStack.Screen
+        component={VideoCaptureScreen}
+        name="VideoCapture"
+        options={{ title: 'Selfie Video' }}
+      />
+      <CheckInStack.Screen
+        component={VoiceCaptureScreen}
+        name="VoiceCapture"
+        options={{ title: 'Voice Sample' }}
+      />
       <CheckInStack.Screen
         component={SelfReportScreen}
         name="SelfReport"
-        options={{ title: 'Self-Report' }}
+        options={{ title: 'Context' }}
       />
       <CheckInStack.Screen
-        component={ResultsAdvisoryScreen}
-        name="Results"
-        options={{ title: 'Results & Advisory' }}
+        component={ProcessingScreen}
+        name="Processing"
+        options={{ title: 'Processing' }}
       />
+      <CheckInStack.Screen component={ResultsScreen} name="Results" options={{ title: 'Results' }} />
     </CheckInStack.Navigator>
   );
 }
 
+function AppTabs() {
+  const theme = createTheme(useColorScheme());
+
+  return (
+    <Tab.Navigator
+      screenOptions={({ route }) => ({
+        headerShown: false,
+        tabBarActiveTintColor: theme.colors.accent,
+        tabBarInactiveTintColor: theme.colors.textSoft,
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: '700',
+        },
+        tabBarStyle: {
+          backgroundColor: theme.colors.surfaceStrong,
+          borderTopColor: theme.colors.surfaceBorder,
+          height: 86,
+          paddingBottom: 12,
+          paddingTop: 12,
+          position: 'absolute',
+        },
+        tabBarBackground: () => <View style={StyleSheet.absoluteFill} />,
+        tabBarIcon: ({ color, size }) => {
+          const iconName =
+            route.name === 'Home'
+              ? 'sparkles-outline'
+              : route.name === 'CheckIn'
+                ? 'pulse-outline'
+                : 'settings-outline';
+          return <Ionicons color={color} name={iconName} size={size} />;
+        },
+      })}>
+      <Tab.Screen component={HomeDashboardScreen} name="Home" />
+      <Tab.Screen component={CheckInNavigator} name="CheckIn" options={{ title: 'Check-In' }} />
+      <Tab.Screen component={SettingsScreen} name="Settings" />
+    </Tab.Navigator>
+  );
+}
+
 export default function AppNavigator() {
+  const colorScheme = useColorScheme();
+  const theme = createTheme(colorScheme);
+  const { dashboard, isBootstrapping, session } = useSession();
+
+  const navigationTheme: Theme = {
+    ...DefaultTheme,
+    colors: {
+      ...DefaultTheme.colors,
+      primary: theme.colors.primary,
+      background: theme.colors.background,
+      card: theme.colors.surfaceStrong,
+      text: theme.colors.text,
+      border: theme.colors.surfaceBorder,
+      notification: theme.colors.accent,
+    },
+  };
+
+  if (isBootstrapping) {
+    return (
+      <SafeAreaView style={[styles.loadingScreen, { backgroundColor: theme.colors.background }]}>
+        <ActivityIndicator color={theme.colors.accent} size="large" />
+      </SafeAreaView>
+    );
+  }
+
   return (
     <NavigationContainer theme={navigationTheme}>
-      <Tab.Navigator
-        screenOptions={({ route }) => ({
-          headerShown: false,
-          tabBarActiveTintColor: palette.primary,
-          tabBarInactiveTintColor: '#6F8187',
-          tabBarLabelStyle: {
-            fontSize: 12,
-            fontWeight: '700',
-          },
-          tabBarStyle: {
-            backgroundColor: palette.surface,
-            borderTopColor: palette.border,
-            height: 74,
-            paddingBottom: 10,
-            paddingTop: 10,
-          },
-          tabBarIcon: ({ color, size }) => {
-            const iconName = route.name === 'Home' ? 'home-outline' : 'pulse-outline';
-            return <Ionicons color={color} name={iconName} size={size} />;
-          },
-        })}>
-        <Tab.Screen component={HomeDashboardScreen} name="Home" />
-        <Tab.Screen
-          component={CheckInNavigator}
-          name="CheckIn"
-          options={{ title: 'Check-In' }}
-        />
-      </Tab.Navigator>
+      {!session ? <AuthNavigator /> : !dashboard?.user.onboardingComplete ? <SurveyNavigator /> : <AppTabs />}
     </NavigationContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  loadingScreen: {
+    alignItems: 'center',
+    flex: 1,
+    justifyContent: 'center',
+  },
+});

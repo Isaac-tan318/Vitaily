@@ -32,6 +32,10 @@ yarn-error.*
 
 # local env files
 .env*.local
+.env
+backend/.env
+backend/api/.env
+backend/worker/.env
 
 # typescript
 *.tsbuildinfo
@@ -41,3 +45,16 @@ app-example
 # generated native folders
 /ios
 /android
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Docker
+.docker/
+postgres-data/
+azurite-data/
+.home/

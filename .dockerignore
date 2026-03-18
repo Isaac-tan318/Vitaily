@@ -1,0 +1,8 @@
+node_modules
+.git
+.expo
+dist
+postgres-data
+azurite-data
+__pycache__
+*.pyc
