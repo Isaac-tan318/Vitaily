@@ -10,7 +10,6 @@ export async function uploadFileToSignedUrl(
     method: 'PUT',
     headers: {
       'Content-Type': contentType,
-      'x-ms-blob-type': 'BlockBlob',
     },
     body: blob,
   });

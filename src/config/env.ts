@@ -5,7 +5,6 @@ type ExtraConfig = {
   googleWebClientId?: string;
   googleIosClientId?: string;
   googleAndroidClientId?: string;
-  demoAccessCode?: string;
 };
 
 const extra = (Constants.expoConfig?.extra ?? {}) as ExtraConfig;
@@ -24,7 +23,6 @@ export const env = {
   googleIosClientId: extra.googleIosClientId ?? process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '',
   googleAndroidClientId:
     extra.googleAndroidClientId ?? process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID ?? '',
-  demoAccessCode: extra.demoAccessCode ?? process.env.EXPO_PUBLIC_DEMO_ACCESS_CODE ?? 'vitaily-demo',
   requireApiUrl() {
     return required(this.apiUrl, 'EXPO_PUBLIC_API_URL');
   },

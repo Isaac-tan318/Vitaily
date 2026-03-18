@@ -1,32 +1,41 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.core.security import (
+    authenticate_password_user,
     create_access_token,
     create_refresh_token,
+    register_password_user,
     upsert_identity,
     verify_apple_identity_token,
     verify_google_identity_token,
     verify_refresh_token,
 )
 from app.db.database import get_db
-from app.schemas import AuthResponse, AuthTokenRequest, DemoAuthRequest, RefreshRequest
-from app.seed.demo import ensure_demo_user
+from app.schemas import AuthResponse, AuthTokenRequest, PasswordLoginRequest, PasswordRegisterRequest, RefreshRequest
 from app.services.stats import compute_dashboard
 
 router = APIRouter(prefix='/v1/auth', tags=['auth'])
 
 
-@router.post('/demo', response_model=AuthResponse)
-def sign_in_demo(payload: DemoAuthRequest, db: Session = Depends(get_db)):
-    if payload.access_code != settings.demo_access_code:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='Invalid demo access code')
-    user = ensure_demo_user(db, payload.access_code)
+@router.post('/register', response_model=AuthResponse)
+def register_password(payload: PasswordRegisterRequest, db: Session = Depends(get_db)):
+    user = register_password_user(db, payload.email, payload.password, payload.first_name)
     return {
         'accessToken': create_access_token(user),
         'refreshToken': create_refresh_token(user, db),
-        'provider': 'demo',
+        'provider': 'password',
+        'user': compute_dashboard(db, user)['user'],
+    }
+
+
+@router.post('/login', response_model=AuthResponse)
+def sign_in_password(payload: PasswordLoginRequest, db: Session = Depends(get_db)):
+    user = authenticate_password_user(db, payload.email, payload.password)
+    return {
+        'accessToken': create_access_token(user),
+        'refreshToken': create_refresh_token(user, db),
+        'provider': 'password',
         'user': compute_dashboard(db, user)['user'],
     }
 
@@ -77,6 +86,6 @@ def refresh(payload: RefreshRequest, db: Session = Depends(get_db)):
     return {
         'accessToken': create_access_token(user),
         'refreshToken': create_refresh_token(user, db),
-        'provider': user.identities[0].provider if user.identities else 'demo',
+        'provider': user.identities[0].provider if user.identities else 'password',
         'user': compute_dashboard(db, user)['user'],
     }

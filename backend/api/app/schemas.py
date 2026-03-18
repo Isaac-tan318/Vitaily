@@ -9,8 +9,15 @@ class AuthTokenRequest(BaseModel):
     id_token: str | None = Field(default=None, alias='idToken')
 
 
-class DemoAuthRequest(BaseModel):
-    access_code: str = Field(alias='accessCode')
+class PasswordRegisterRequest(BaseModel):
+    first_name: str = Field(alias='firstName', min_length=1, max_length=120)
+    email: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class PasswordLoginRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=8, max_length=128)
 
 
 class RefreshRequest(BaseModel):

@@ -3,14 +3,23 @@ param prefix string = 'vitaily'
 param postgresAdminUsername string
 @secure()
 param postgresAdminPassword string
+param postgresSkuName string = 'Standard_B1ms'
 @secure()
 param openrouterApiKey string
 param googleClientIds string = ''
 param appleBundleId string = 'com.vitaily.app'
+@secure()
 param jwtSecret string
-param demoAccessCode string = 'vitaily-demo'
+param r2AccountId string
+param r2AccessKeyId string
+@secure()
+param r2SecretAccessKey string
+param r2Bucket string = 'vitaily'
 @description('Optional public IPv4 address to allow direct Postgres access from your laptop.')
 param developerIp string = ''
+param apiMinReplicas int = 0
+param apiMaxReplicas int = 1
+param deployRuntime bool = true
 
 var unique = uniqueString(resourceGroup().id, prefix)
 var storageName = toLower('${prefix}${unique}sa')
@@ -65,19 +74,9 @@ resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   }
 }
 
-resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = {
-  name: 'default'
-  parent: storage
-}
-
 resource queueService 'Microsoft.Storage/storageAccounts/queueServices@2023-05-01' = {
   name: 'default'
   parent: storage
-}
-
-resource rawContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
-  name: 'raw-checkins'
-  parent: blobService
 }
 
 resource checkInQueue 'Microsoft.Storage/storageAccounts/queueServices/queues@2023-05-01' = {
@@ -89,7 +88,7 @@ resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
   name: postgresName
   location: location
   sku: {
-    name: 'B_Standard_B1ms'
+    name: postgresSkuName
     tier: 'Burstable'
   }
   properties: {
@@ -145,7 +144,7 @@ resource managedEnv 'Microsoft.App/managedEnvironments@2024-03-01' = {
   }
 }
 
-resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
+resource apiApp 'Microsoft.App/containerApps@2024-03-01' = if (deployRuntime) {
   name: apiName
   location: location
   properties: {
@@ -176,8 +175,16 @@ resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
           value: openrouterApiKey
         }
         {
-          name: 'storage-connection-string'
+          name: 'database-url'
+          value: 'postgresql+psycopg://${postgresAdminUsername}:${postgresAdminPassword}@${postgres.name}.postgres.database.azure.com:5432/vitaily?sslmode=require'
+        }
+        {
+          name: 'queue-connection-string'
           value: 'DefaultEndpointsProtocol=https;AccountName=${storage.name};AccountKey=${storage.listKeys().keys[0].value};EndpointSuffix=${environment().suffixes.storage}'
+        }
+        {
+          name: 'r2-secret-access-key'
+          value: r2SecretAccessKey
         }
       ]
     }
@@ -187,13 +194,17 @@ resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
           name: 'api'
           image: '${registry.properties.loginServer}/vitaily-api:latest'
           env: [
-            { name: 'DATABASE_URL', value: 'postgresql+psycopg://${postgresAdminUsername}:${postgresAdminPassword}@${postgres.name}.postgres.database.azure.com:5432/vitaily?sslmode=require' }
+            { name: 'DATABASE_URL', secretRef: 'database-url' }
             { name: 'JWT_SECRET', secretRef: 'jwt-secret' }
-            { name: 'DEMO_ACCESS_CODE', value: demoAccessCode }
             { name: 'GOOGLE_CLIENT_IDS', value: googleClientIds }
             { name: 'APPLE_BUNDLE_ID', value: appleBundleId }
             { name: 'OPENROUTER_API_KEY', secretRef: 'openrouter-api-key' }
-            { name: 'STORAGE_CONNECTION_STRING', secretRef: 'storage-connection-string' }
+            { name: 'QUEUE_CONNECTION_STRING', secretRef: 'queue-connection-string' }
+            { name: 'QUEUE_NAME', value: checkInQueue.name }
+            { name: 'R2_ACCOUNT_ID', value: r2AccountId }
+            { name: 'R2_ACCESS_KEY_ID', value: r2AccessKeyId }
+            { name: 'R2_SECRET_ACCESS_KEY', secretRef: 'r2-secret-access-key' }
+            { name: 'R2_BUCKET', value: r2Bucket }
           ]
           resources: {
             cpu: json('0.5')
@@ -202,14 +213,14 @@ resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
         }
       ]
       scale: {
-        minReplicas: 1
-        maxReplicas: 2
+        minReplicas: apiMinReplicas
+        maxReplicas: apiMaxReplicas
       }
     }
   }
 }
 
-resource workerJob 'Microsoft.App/jobs@2024-03-01' = {
+resource workerJob 'Microsoft.App/jobs@2024-03-01' = if (deployRuntime) {
   name: workerName
   location: location
   properties: {
@@ -243,8 +254,16 @@ resource workerJob 'Microsoft.App/jobs@2024-03-01' = {
           value: openrouterApiKey
         }
         {
-          name: 'storage-connection-string'
+          name: 'database-url'
+          value: 'postgresql+psycopg://${postgresAdminUsername}:${postgresAdminPassword}@${postgres.name}.postgres.database.azure.com:5432/vitaily?sslmode=require'
+        }
+        {
+          name: 'queue-connection-string'
           value: 'DefaultEndpointsProtocol=https;AccountName=${storage.name};AccountKey=${storage.listKeys().keys[0].value};EndpointSuffix=${environment().suffixes.storage}'
+        }
+        {
+          name: 'r2-secret-access-key'
+          value: r2SecretAccessKey
         }
       ]
     }
@@ -254,10 +273,15 @@ resource workerJob 'Microsoft.App/jobs@2024-03-01' = {
           name: 'worker'
           image: '${registry.properties.loginServer}/vitaily-worker:latest'
           env: [
-            { name: 'DATABASE_URL', value: 'postgresql+psycopg://${postgresAdminUsername}:${postgresAdminPassword}@${postgres.name}.postgres.database.azure.com:5432/vitaily?sslmode=require' }
+            { name: 'DATABASE_URL', secretRef: 'database-url' }
             { name: 'JWT_SECRET', secretRef: 'jwt-secret' }
             { name: 'OPENROUTER_API_KEY', secretRef: 'openrouter-api-key' }
-            { name: 'STORAGE_CONNECTION_STRING', secretRef: 'storage-connection-string' }
+            { name: 'QUEUE_CONNECTION_STRING', secretRef: 'queue-connection-string' }
+            { name: 'QUEUE_NAME', value: checkInQueue.name }
+            { name: 'R2_ACCOUNT_ID', value: r2AccountId }
+            { name: 'R2_ACCESS_KEY_ID', value: r2AccessKeyId }
+            { name: 'R2_SECRET_ACCESS_KEY', secretRef: 'r2-secret-access-key' }
+            { name: 'R2_BUCKET', value: r2Bucket }
           ]
           resources: {
             cpu: json('1.0')
@@ -269,9 +293,8 @@ resource workerJob 'Microsoft.App/jobs@2024-03-01' = {
   }
 }
 
-output apiUrl string = 'https://${apiApp.properties.configuration.ingress.fqdn}'
+output apiUrl string = deployRuntime ? 'https://${apiApp!.properties.configuration.ingress.fqdn}' : ''
 output registryServer string = registry.properties.loginServer
 output postgresHost string = '${postgres.name}.postgres.database.azure.com'
 output storageAccountName string = storage.name
-output storageContainerName string = rawContainer.name
 output queueName string = checkInQueue.name

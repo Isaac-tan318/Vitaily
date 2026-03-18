@@ -7,6 +7,7 @@
     "icon": "./assets/images/icon.png",
     "scheme": "vitaily",
     "userInterfaceStyle": "automatic",
+    "jsEngine": "jsc",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true
@@ -26,22 +27,20 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
-      "expo-router",
       [
         "expo-splash-screen",
         {
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff",
+          "backgroundColor": "#FDFCF8",
           "dark": {
-            "backgroundColor": "#000000"
+            "backgroundColor": "#171813"
           }
         }
       ]
     ],
     "experiments": {
-      "typedRoutes": true,
       "reactCompiler": true
     }
   }

@@ -37,10 +37,6 @@ class ApiClient {
     return (await response.json()) as T;
   }
 
-  signInWithDemo(accessCode: string) {
-    return this.request<AuthResponse>('/v1/auth/demo', 'POST', { accessCode });
-  }
-
   signInWithApple(identityToken: string, authorizationCode?: string | null) {
     return this.request<AuthResponse>('/v1/auth/apple', 'POST', {
       identityToken,
@@ -50,6 +46,21 @@ class ApiClient {
 
   signInWithGoogle(idToken: string) {
     return this.request<AuthResponse>('/v1/auth/google', 'POST', { idToken });
+  }
+
+  registerWithPassword(firstName: string, email: string, password: string) {
+    return this.request<AuthResponse>('/v1/auth/register', 'POST', {
+      firstName,
+      email,
+      password,
+    });
+  }
+
+  signInWithPassword(email: string, password: string) {
+    return this.request<AuthResponse>('/v1/auth/login', 'POST', {
+      email,
+      password,
+    });
   }
 
   refresh(refreshToken: string) {

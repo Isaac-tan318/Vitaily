@@ -1,14 +1,13 @@
-import * as AppleAuthentication from 'expo-apple-authentication';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Animated,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   useColorScheme,
 } from 'react-native';
@@ -21,13 +20,18 @@ import type { AuthStackParamList } from '../navigation/types';
 import { useSession } from '../providers/SessionProvider';
 import { createTheme } from '../theme/tokens';
 
-const heroWords = ['Restore', 'Reflect', 'Recover'];
+const heroWords = ['Breathe', 'Notice', 'Restore'];
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Onboarding'>;
 
 export default function OnboardingScreen({ navigation }: Props) {
   const theme = createTheme(useColorScheme());
-  const { googlePromptAsync, isAuthenticating, signInWithApple, signInWithDemo } = useSession();
+  const { googlePromptAsync, isAuthenticating, registerWithPassword, signInWithPassword } =
+    useSession();
+  const [authMode, setAuthMode] = useState<'register' | 'login'>('register');
+  const [firstName, setFirstName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [heroIndex, setHeroIndex] = useState(0);
   const fade = useRef(new Animated.Value(1)).current;
   const float = useRef(new Animated.Value(0)).current;
@@ -83,6 +87,41 @@ export default function OnboardingScreen({ navigation }: Props) {
     outputRange: [0, 10],
   });
 
+  const handleNativeAuth = async () => {
+    if (!email.trim() || !password.trim() || (authMode === 'register' && !firstName.trim())) {
+      Alert.alert('Complete all fields', 'Enter your details to continue.');
+      return;
+    }
+
+    try {
+      if (authMode === 'register') {
+        await registerWithPassword({
+          firstName,
+          email,
+          password,
+        });
+      } else {
+        await signInWithPassword({
+          email,
+          password,
+        });
+      }
+    } catch (error) {
+      Alert.alert(
+        authMode === 'register' ? 'Unable to create account' : 'Unable to sign in',
+        error instanceof Error ? error.message : 'Unknown error',
+      );
+    }
+  };
+
+  const handleGoogle = async () => {
+    try {
+      await googlePromptAsync();
+    } catch (error) {
+      Alert.alert('Google sign-in unavailable', error instanceof Error ? error.message : 'Unknown error');
+    }
+  };
+
   return (
     <GradientBackdrop>
       <SafeAreaView style={styles.safeArea}>
@@ -94,13 +133,14 @@ export default function OnboardingScreen({ navigation }: Props) {
                 styles.heroWord,
                 {
                   color: theme.colors.text,
+                  fontFamily: theme.fonts.heading,
                   opacity: fade,
                   transform: [{ translateY: heroTranslate }],
                 },
               ]}>
               {heroWords[heroIndex]}
             </Animated.Text>
-            <Text style={[styles.subtitle, { color: theme.colors.textMuted }]}>
+            <Text style={[styles.subtitle, { color: theme.colors.textMuted, fontFamily: theme.fonts.body }]}>
               One minute a day to capture wellness signals, spot trends, and receive supportive AI
               guidance with privacy-first controls.
             </Text>
@@ -111,80 +151,135 @@ export default function OnboardingScreen({ navigation }: Props) {
               <Animated.View
                 style={[
                   styles.statCard,
-                  { backgroundColor: theme.colors.surfaceStrong, transform: [{ translateY: cardFloatUp }] },
+                  {
+                    backgroundColor: theme.colors.surfaceStrong,
+                    transform: [{ translateY: cardFloatUp }],
+                  },
                 ]}>
-                <Text style={[styles.statLabel, { color: theme.colors.textMuted }]}>Today</Text>
-                <Text style={[styles.statValue, { color: theme.colors.text }]}>81%</Text>
-                <Text style={[styles.statMeta, { color: theme.colors.textSoft }]}>signal confidence</Text>
+                <Text style={[styles.statLabel, { color: theme.colors.textMuted, fontFamily: theme.fonts.body }]}>Today</Text>
+                <Text style={[styles.statValue, { color: theme.colors.text, fontFamily: theme.fonts.heading }]}>81%</Text>
+                <Text style={[styles.statMeta, { color: theme.colors.textSoft, fontFamily: theme.fonts.body }]}>signal confidence</Text>
               </Animated.View>
               <Animated.View
                 style={[
                   styles.statCard,
-                  { backgroundColor: theme.colors.surfaceStrong, transform: [{ translateY: cardFloatDown }] },
+                  {
+                    backgroundColor: theme.colors.surfaceStrong,
+                    transform: [{ translateY: cardFloatDown }],
+                  },
                 ]}>
-                <Text style={[styles.statLabel, { color: theme.colors.textMuted }]}>7-day</Text>
-                <Text style={[styles.statValue, { color: theme.colors.text }]}>Stable</Text>
-                <Text style={[styles.statMeta, { color: theme.colors.textSoft }]}>stress trend</Text>
+                <Text style={[styles.statLabel, { color: theme.colors.textMuted, fontFamily: theme.fonts.body }]}>7-day</Text>
+                <Text style={[styles.statValue, { color: theme.colors.text, fontFamily: theme.fonts.heading }]}>Stable</Text>
+                <Text style={[styles.statMeta, { color: theme.colors.textSoft, fontFamily: theme.fonts.body }]}>stress trend</Text>
               </Animated.View>
             </View>
 
-            <Text style={[styles.cardTitle, { color: theme.colors.text }]}>Wellness, captured beautifully.</Text>
-            <Text style={[styles.cardBody, { color: theme.colors.textMuted }]}>
+            <Text style={[styles.cardTitle, { color: theme.colors.text, fontFamily: theme.fonts.heading }]}>A calmer daily ritual.</Text>
+            <Text style={[styles.cardBody, { color: theme.colors.textMuted, fontFamily: theme.fonts.body }]}>
               Guided selfie video, short voice sample, trend analytics, and premium daily check-ins
-              built for phones and demo-ready for judges.
+              built for phones with secure sign in and a calmer daily rhythm.
             </Text>
 
-            {Platform.OS === 'ios' ? (
-              <AppleAuthentication.AppleAuthenticationButton
-                buttonStyle={
-                  theme.isDark
-                    ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
-                    : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
-                }
-                buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-                cornerRadius={28}
-                onPress={signInWithApple}
-                style={styles.appleButton}
-              />
-            ) : (
-              <GlowButton
-                label="Continue with Google"
-                loading={isAuthenticating}
-                onPress={googlePromptAsync}
-                style={styles.button}
-              />
-            )}
+            <View style={[styles.modeSwitch, { backgroundColor: theme.colors.surfaceStrong }]}>
+              <Pressable
+                onPress={() => setAuthMode('register')}
+                style={[
+                  styles.modeTab,
+                  authMode === 'register' && { backgroundColor: theme.colors.surface },
+                ]}>
+                <Text style={[styles.modeLabel, { color: theme.colors.text, fontFamily: theme.fonts.body }]}>Create account</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setAuthMode('login')}
+                style={[
+                  styles.modeTab,
+                  authMode === 'login' && { backgroundColor: theme.colors.surface },
+                ]}>
+                <Text style={[styles.modeLabel, { color: theme.colors.text, fontFamily: theme.fonts.body }]}>Sign in</Text>
+              </Pressable>
+            </View>
 
-            {Platform.OS === 'ios' ? (
-              <GlowButton
-                label="Continue with Google"
-                loading={isAuthenticating}
-                onPress={googlePromptAsync}
-                style={styles.button}
-                variant="secondary"
+            {authMode === 'register' ? (
+              <TextInput
+                autoCapitalize="words"
+                placeholder="First name"
+                placeholderTextColor={theme.colors.textSoft}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: theme.colors.surfaceStrong,
+                    borderColor: theme.colors.surfaceBorder,
+                    color: theme.colors.text,
+                  },
+                ]}
+                value={firstName}
+                onChangeText={setFirstName}
               />
-            ) : (
-              <GlowButton
-                label="Use Demo Account"
-                loading={isAuthenticating}
-                onPress={signInWithDemo}
-                style={styles.button}
-                variant="secondary"
-              />
-            )}
+            ) : null}
+
+            <TextInput
+              autoCapitalize="none"
+              autoComplete="email"
+              keyboardType="email-address"
+              placeholder="Email"
+              placeholderTextColor={theme.colors.textSoft}
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.colors.surfaceStrong,
+                  borderColor: theme.colors.surfaceBorder,
+                  color: theme.colors.text,
+                },
+              ]}
+              value={email}
+              onChangeText={setEmail}
+            />
+
+            <TextInput
+              autoCapitalize="none"
+              autoComplete="password"
+              placeholder="Password"
+              placeholderTextColor={theme.colors.textSoft}
+              secureTextEntry
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.colors.surfaceStrong,
+                  borderColor: theme.colors.surfaceBorder,
+                  color: theme.colors.text,
+                },
+              ]}
+              value={password}
+              onChangeText={setPassword}
+            />
+
+            <GlowButton
+              label={authMode === 'register' ? 'Create account' : 'Sign in'}
+              loading={isAuthenticating}
+              onPress={handleNativeAuth}
+              style={styles.button}
+            />
+
+            <GlowButton
+              label="Continue with Google"
+              loading={isAuthenticating}
+              onPress={handleGoogle}
+              style={styles.button}
+              variant="secondary"
+            />
 
             <Pressable
               onPress={() =>
                 Alert.alert(
                   'Recover account',
-                  'Use the same Apple or Google account you used previously to recover your synced check-in history.',
+                  'Use the same email address or Google account you used previously to recover your synced check-in history.',
                 )
               }>
-              <Text style={[styles.recover, { color: theme.colors.textMuted }]}>Recover account</Text>
+              <Text style={[styles.recover, { color: theme.colors.textMuted, fontFamily: theme.fonts.body }]}>Recover account</Text>
             </Pressable>
 
             <Pressable onPress={() => navigation.navigate('Consent')}>
-              <Text style={[styles.privacyLink, { color: theme.colors.textSoft }]}>Privacy & safety</Text>
+              <Text style={[styles.privacyLink, { color: theme.colors.textSoft, fontFamily: theme.fonts.body }]}>Privacy & safety</Text>
             </Pressable>
           </GlassPanel>
         </ScrollView>
@@ -263,9 +358,32 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     marginTop: 12,
   },
-  appleButton: {
-    height: 56,
+  modeSwitch: {
+    borderRadius: 18,
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 16,
+    padding: 6,
+  },
+  modeTab: {
+    borderRadius: 14,
+    flex: 1,
+    justifyContent: 'center',
+    minHeight: 44,
+    paddingHorizontal: 12,
+  },
+  modeLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  input: {
+    borderRadius: 18,
+    borderWidth: 1,
+    fontSize: 16,
     marginBottom: 12,
+    minHeight: 54,
+    paddingHorizontal: 16,
   },
   button: {
     marginBottom: 12,

@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 RESOURCE_GROUP="${AZURE_RESOURCE_GROUP:-vitaily-rg}"
-LOCATION="${AZURE_LOCATION:-southeastasia}"
+LOCATION="${AZURE_LOCATION:-westcentralus}"
 DEPLOYMENT_NAME="${AZURE_DEPLOYMENT_NAME:-vitaily-deploy}"
 PARAMETERS_FILE="${AZURE_PARAMETERS_FILE:-$ROOT_DIR/infra/azure/parameters.example.json}"
 
@@ -30,6 +30,7 @@ az deployment group create \
   --name "$DEPLOYMENT_NAME" \
   --resource-group "$RESOURCE_GROUP" \
   --template-file "$ROOT_DIR/infra/azure/main.bicep" \
+  --parameters deployRuntime=false \
   --parameters @"$PARAMETERS_FILE" \
   >/dev/null
 
@@ -38,13 +39,6 @@ REGISTRY_SERVER="$(
     --name "$DEPLOYMENT_NAME" \
     --resource-group "$RESOURCE_GROUP" \
     --query properties.outputs.registryServer.value \
-    -o tsv
-)"
-API_URL="$(
-  az deployment group show \
-    --name "$DEPLOYMENT_NAME" \
-    --resource-group "$RESOURCE_GROUP" \
-    --query properties.outputs.apiUrl.value \
     -o tsv
 )"
 POSTGRES_HOST="$(
@@ -75,8 +69,17 @@ az deployment group create \
   --name "$DEPLOYMENT_NAME" \
   --resource-group "$RESOURCE_GROUP" \
   --template-file "$ROOT_DIR/infra/azure/main.bicep" \
+  --parameters deployRuntime=true \
   --parameters @"$PARAMETERS_FILE" \
   >/dev/null
+
+API_URL="$(
+  az deployment group show \
+    --name "$DEPLOYMENT_NAME" \
+    --resource-group "$RESOURCE_GROUP" \
+    --query properties.outputs.apiUrl.value \
+    -o tsv
+)"
 
 echo
 echo "Azure deployment complete."

@@ -8,13 +8,14 @@ const config: ExpoConfig = {
   icon: './assets/images/icon.png',
   scheme: 'vitaily',
   userInterfaceStyle: 'automatic',
+  jsEngine: 'jsc',
   newArchEnabled: true,
   splash: {
     image: './assets/images/splash-icon.png',
     resizeMode: 'contain',
-    backgroundColor: '#ffffff',
+    backgroundColor: '#FDFCF8',
     dark: {
-      backgroundColor: '#120611',
+      backgroundColor: '#171813',
     },
   },
   ios: {
@@ -31,7 +32,7 @@ const config: ExpoConfig = {
   android: {
     package: process.env.EXPO_PUBLIC_ANDROID_PACKAGE ?? 'com.vitaily.app',
     adaptiveIcon: {
-      backgroundColor: '#F7EDF5',
+      backgroundColor: '#FDFCF8',
       foregroundImage: './assets/images/android-icon-foreground.png',
       backgroundImage: './assets/images/android-icon-background.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
@@ -52,7 +53,6 @@ const config: ExpoConfig = {
     googleWebClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
     googleIosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
     googleAndroidClientId: process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID,
-    demoAccessCode: process.env.EXPO_PUBLIC_DEMO_ACCESS_CODE,
     eas: {
       projectId: process.env.EXPO_PUBLIC_EAS_PROJECT_ID,
     },

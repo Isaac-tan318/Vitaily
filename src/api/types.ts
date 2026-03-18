@@ -1,6 +1,6 @@
 export type MetricKey = 'heartRate' | 'breathingRate' | 'fatigue' | 'stress';
 
-export type AuthProvider = 'apple' | 'google' | 'demo';
+export type AuthProvider = 'apple' | 'google' | 'password';
 
 export type MetricReading = {
   key: MetricKey;

@@ -4,10 +4,8 @@ import asyncio
 import json
 import os
 import sys
-import tempfile
 from pathlib import Path
 
-from azure.storage.blob import BlobServiceClient
 from sqlalchemy import desc, select
 
 API_PATH = Path(__file__).resolve().parents[1] / 'api'
@@ -19,28 +17,10 @@ from app.db.database import SessionLocal  # noqa: E402
 from app.models import Advisory, Alert, CheckIn, MediaObject, MetricReading, User  # noqa: E402
 from app.services.advisory import generate_advisory  # noqa: E402
 from app.services.stats import refresh_daily_stats  # noqa: E402
-from app.services.storage import blob_service, queue_client  # noqa: E402
+from app.services.storage import delete_media_object, download_media_to_temp, queue_client  # noqa: E402
 from worker_processing.audio import analyze_audio
 from worker_processing.fusion import fuse_metrics, should_raise_alert
 from worker_processing.video import analyze_video
-
-
-def _download_blob(blob_path: str) -> str:
-    container = blob_service.get_container_client(settings.storage_container)
-    blob = container.get_blob_client(blob_path)
-    suffix = '.mp4' if blob_path.endswith('.mp4') else '.m4a'
-    handle = tempfile.NamedTemporaryFile(delete=False, suffix=suffix)
-    handle.write(blob.download_blob().readall())
-    handle.close()
-    return handle.name
-
-
-def _delete_blob(blob_path: str) -> None:
-    container = blob_service.get_container_client(settings.storage_container)
-    try:
-        container.delete_blob(blob_path)
-    except Exception:  # noqa: BLE001
-        pass
 
 
 async def process_check_in(check_in_id: str) -> None:
@@ -58,8 +38,8 @@ async def process_check_in(check_in_id: str) -> None:
         check_in.processing_stage = 'extracting_video_signals'
         db.commit()
 
-        video_path = _download_blob(check_in.video_blob_path)
-        voice_path = _download_blob(check_in.voice_blob_path)
+        video_path = download_media_to_temp(check_in.video_blob_path)
+        voice_path = download_media_to_temp(check_in.voice_blob_path)
 
         video = analyze_video(video_path)
         check_in.processing_stage = 'extracting_audio_signals'
@@ -164,8 +144,8 @@ async def process_check_in(check_in_id: str) -> None:
         refresh_daily_stats(db, user)
         db.commit()
 
-        _delete_blob(check_in.video_blob_path)
-        _delete_blob(check_in.voice_blob_path)
+        delete_media_object(check_in.video_blob_path)
+        delete_media_object(check_in.voice_blob_path)
         try:
             os.unlink(video_path)
             os.unlink(voice_path)

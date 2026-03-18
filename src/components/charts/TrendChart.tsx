@@ -10,10 +10,10 @@ type TrendChartProps = {
 };
 
 const metricMap = [
-  { key: 'heartRate', label: 'HR', color: '#ff8c8c' },
-  { key: 'breathingRate', label: 'RR', color: '#8fd9ff' },
-  { key: 'fatigue', label: 'Fatigue', color: '#ffcc8f' },
-  { key: 'stress', label: 'Stress', color: '#ff9ac5' },
+  { key: 'heartRate', label: 'HR', colorKey: 'heartRate' },
+  { key: 'breathingRate', label: 'RR', colorKey: 'breathingRate' },
+  { key: 'fatigue', label: 'Fatigue', colorKey: 'fatigue' },
+  { key: 'stress', label: 'Stress', colorKey: 'stress' },
 ] as const;
 
 function buildPath(values: number[], width: number, height: number) {
@@ -36,12 +36,19 @@ export default function TrendChart({ data }: TrendChartProps) {
   const height = 132;
 
   return (
-    <View style={[styles.shell, { backgroundColor: theme.colors.surfaceStrong, borderColor: theme.colors.surfaceBorder }]}>
+    <View
+      style={[
+        styles.shell,
+        theme.shapes.cardA,
+        { backgroundColor: theme.colors.surfaceStrong, borderColor: theme.colors.surfaceBorder, shadowColor: theme.colors.shadow },
+      ]}>
       <View style={styles.legend}>
         {metricMap.map((series) => (
           <View key={series.key} style={styles.legendItem}>
-            <View style={[styles.legendSwatch, { backgroundColor: series.color }]} />
-            <Text style={[styles.legendLabel, { color: theme.colors.textMuted }]}>{series.label}</Text>
+            <View style={[styles.legendSwatch, { backgroundColor: theme.colors[series.colorKey] }]} />
+            <Text style={[styles.legendLabel, { color: theme.colors.textMuted, fontFamily: theme.fonts.body }]}>
+              {series.label}
+            </Text>
           </View>
         ))}
       </View>
@@ -49,8 +56,8 @@ export default function TrendChart({ data }: TrendChartProps) {
       <Svg height={height + 24} viewBox={`0 0 ${width} ${height + 24}`} width="100%">
         <Defs>
           <LinearGradient id="grid" x1="0" x2="0" y1="0" y2="1">
-            <Stop offset="0%" stopColor="rgba(255,255,255,0.16)" />
-            <Stop offset="100%" stopColor="rgba(255,255,255,0.04)" />
+            <Stop offset="0%" stopColor={theme.isDark ? 'rgba(255,245,227,0.12)' : 'rgba(93,112,82,0.14)'} />
+            <Stop offset="100%" stopColor="rgba(255,255,255,0)" />
           </LinearGradient>
         </Defs>
         {[0, 1, 2, 3].map((lineIndex) => (
@@ -71,7 +78,7 @@ export default function TrendChart({ data }: TrendChartProps) {
             key={series.key}
             d={buildPath(data.map((point) => point[series.key]), width, height)}
             fill="none"
-            stroke={series.color}
+            stroke={theme.colors[series.colorKey]}
             strokeLinecap="round"
             strokeLinejoin="round"
             strokeWidth={3}
@@ -81,7 +88,7 @@ export default function TrendChart({ data }: TrendChartProps) {
 
       <View style={styles.labels}>
         {data.map((point) => (
-          <Text key={point.date} style={[styles.dateLabel, { color: theme.colors.textSoft }]}>
+          <Text key={point.date} style={[styles.dateLabel, { color: theme.colors.textSoft, fontFamily: theme.fonts.body }]}>
             {new Date(point.date).toLocaleDateString(undefined, { weekday: 'short' })}
           </Text>
         ))}
@@ -92,10 +99,15 @@ export default function TrendChart({ data }: TrendChartProps) {
 
 const styles = StyleSheet.create({
   shell: {
-    borderRadius: 26,
     borderWidth: 1,
     gap: 18,
     padding: 18,
+    shadowOffset: {
+      width: 0,
+      height: 10,
+    },
+    shadowOpacity: 0.12,
+    shadowRadius: 24,
   },
   legend: {
     flexDirection: 'row',

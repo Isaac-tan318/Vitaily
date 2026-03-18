@@ -23,12 +23,23 @@ export default function ChipSelector({ onToggle, options, values }: ChipSelector
             onPress={() => onToggle(option)}
             style={[
               styles.chip,
+              active ? theme.shapes.cardD : theme.shapes.cardB,
               {
-                backgroundColor: active ? theme.colors.primaryStrong : theme.colors.surfaceStrong,
-                borderColor: active ? 'transparent' : theme.colors.surfaceBorder,
+                backgroundColor: active ? theme.colors.primary : theme.colors.surfaceStrong,
+                borderColor: active ? 'rgba(93,112,82,0.08)' : theme.colors.surfaceBorder,
+                shadowColor: active ? theme.colors.primary : theme.colors.shadow,
               },
             ]}>
-            <Text style={[styles.label, { color: active ? '#fffafc' : theme.colors.textMuted }]}>{option}</Text>
+            <Text
+              style={[
+                styles.label,
+                {
+                  color: active ? '#F3F4F1' : theme.colors.textMuted,
+                  fontFamily: theme.fonts.body,
+                },
+              ]}>
+              {option}
+            </Text>
           </Pressable>
         );
       })}
@@ -43,12 +54,17 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   chip: {
-    borderRadius: 999,
     borderWidth: 1,
     minHeight: 42,
     justifyContent: 'center',
     paddingHorizontal: 16,
     paddingVertical: 10,
+    shadowOffset: {
+      width: 0,
+      height: 8,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 18,
   },
   label: {
     fontSize: 13,

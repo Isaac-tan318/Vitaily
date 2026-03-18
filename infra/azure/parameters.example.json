@@ -11,6 +11,9 @@
     "postgresAdminPassword": {
       "value": "CHANGE_ME"
     },
+    "postgresSkuName": {
+      "value": "Standard_B1ms"
+    },
     "openrouterApiKey": {
       "value": "sk-or-v1-CHANGE_ME"
     },
@@ -20,11 +23,26 @@
     "appleBundleId": {
       "value": "com.yourteam.vitaily"
     },
-    "demoAccessCode": {
-      "value": "vitaily-demo"
+    "r2AccountId": {
+      "value": "YOUR_CLOUDFLARE_ACCOUNT_ID"
+    },
+    "r2AccessKeyId": {
+      "value": "YOUR_R2_ACCESS_KEY_ID"
+    },
+    "r2SecretAccessKey": {
+      "value": "YOUR_R2_SECRET_ACCESS_KEY"
+    },
+    "r2Bucket": {
+      "value": "vitaily"
     },
     "developerIp": {
       "value": ""
+    },
+    "apiMinReplicas": {
+      "value": 0
+    },
+    "apiMaxReplicas": {
+      "value": 1
     },
     "jwtSecret": {
       "value": "CHANGE_ME_TO_A_LONG_RANDOM_SECRET"

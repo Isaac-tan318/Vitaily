@@ -102,21 +102,46 @@ function AppTabs() {
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: theme.colors.accent,
+        tabBarActiveTintColor: theme.colors.primary,
         tabBarInactiveTintColor: theme.colors.textSoft,
         tabBarLabelStyle: {
+          fontFamily: theme.fonts.body,
           fontSize: 11,
           fontWeight: '700',
         },
         tabBarStyle: {
           backgroundColor: theme.colors.surfaceStrong,
-          borderTopColor: theme.colors.surfaceBorder,
-          height: 86,
+          borderTopColor: 'transparent',
+          borderRadius: 36,
+          bottom: 18,
+          height: 78,
+          left: 18,
+          marginHorizontal: 0,
           paddingBottom: 12,
-          paddingTop: 12,
+          paddingTop: 10,
           position: 'absolute',
+          right: 18,
+          shadowColor: theme.colors.shadow,
+          shadowOffset: {
+            width: 0,
+            height: 10,
+          },
+          shadowOpacity: 0.14,
+          shadowRadius: 24,
         },
-        tabBarBackground: () => <View style={StyleSheet.absoluteFill} />,
+        tabBarBackground: () => (
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                backgroundColor: theme.colors.surfaceStrong,
+                borderColor: theme.colors.surfaceBorder,
+                borderRadius: 36,
+                borderWidth: 1,
+              },
+            ]}
+          />
+        ),
         tabBarIcon: ({ color, size }) => {
           const iconName =
             route.name === 'Home'
@@ -155,7 +180,7 @@ export default function AppNavigator() {
   if (isBootstrapping) {
     return (
       <SafeAreaView style={[styles.loadingScreen, { backgroundColor: theme.colors.background }]}>
-        <ActivityIndicator color={theme.colors.accent} size="large" />
+        <ActivityIndicator color={theme.colors.primary} size="large" />
       </SafeAreaView>
     );
   }

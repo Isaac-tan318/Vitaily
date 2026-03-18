@@ -52,7 +52,7 @@ export default function SurveyScreen() {
             <Text style={[styles.eyebrow, { color: theme.colors.accent }]}>Personalize</Text>
             <Text style={[styles.title, { color: theme.colors.text }]}>Tune Vitaily to what matters most.</Text>
             <Text style={[styles.subtitle, { color: theme.colors.textMuted }]}>
-              These answers shape your dashboard, advisory focus, and trend explanations for the demo.
+              These answers shape your dashboard, advisory focus, and trend explanations over time.
             </Text>
           </View>
 

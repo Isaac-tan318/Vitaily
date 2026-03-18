@@ -1,4 +1,3 @@
-import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Animated, StyleSheet, View, useColorScheme } from 'react-native';
@@ -21,12 +20,12 @@ export default function GradientBackdrop({
     Animated.loop(
       Animated.sequence([
         Animated.timing(drift, {
-          duration: 8000,
+          duration: 9000,
           toValue: 1,
           useNativeDriver: true,
         }),
         Animated.timing(drift, {
-          duration: 8000,
+          duration: 9000,
           toValue: 0,
           useNativeDriver: true,
         }),
@@ -36,12 +35,12 @@ export default function GradientBackdrop({
     Animated.loop(
       Animated.sequence([
         Animated.timing(breathe, {
-          duration: 9000,
+          duration: 11000,
           toValue: 1,
           useNativeDriver: true,
         }),
         Animated.timing(breathe, {
-          duration: 9000,
+          duration: 11000,
           toValue: 0,
           useNativeDriver: true,
         }),
@@ -49,79 +48,61 @@ export default function GradientBackdrop({
     ).start();
   }, [breathe, drift]);
 
-  const particles = useMemo(
+  const specks = useMemo(
     () =>
-      Array.from({ length: 12 }, (_, index) => ({
+      Array.from({ length: 84 }, (_, index) => ({
         id: index,
-        left: 18 + ((index * 31) % 300),
-        top: 40 + ((index * 59) % 620),
-        size: 3 + (index % 3) * 2,
+        left: 8 + ((index * 37) % 360),
+        top: 18 + ((index * 53) % 760),
+        size: (index % 3) + 1,
+        opacity: 0.06 + (index % 4) * 0.01,
       })),
     [],
   );
 
   const translateY = drift.interpolate({
     inputRange: [0, 1],
-    outputRange: [-10, 14],
+    outputRange: [-12, 18],
   });
-
   const translateX = drift.interpolate({
     inputRange: [0, 1],
-    outputRange: [-8, 10],
+    outputRange: [-8, 12],
   });
   const primaryScale = breathe.interpolate({
     inputRange: [0, 1],
-    outputRange: [0.92, 1.08],
+    outputRange: [0.94, 1.08],
   });
-  const accentScale = breathe.interpolate({
+  const secondaryScale = breathe.interpolate({
     inputRange: [0, 1],
-    outputRange: [1.06, 0.9],
-  });
-  const sweepX = drift.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-180, 220],
-  });
-  const sweepOpacity = breathe.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.12, 0.22],
+    outputRange: [1.06, 0.92],
   });
 
   return (
     <View style={styles.container}>
       <LinearGradient colors={theme.gradients.screen} style={StyleSheet.absoluteFill} />
-      <LinearGradient
-        colors={[
-          theme.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.55)',
-          'transparent',
-          'transparent',
-        ]}
-        end={{ x: 0.78, y: 0.9 }}
-        start={{ x: 0.1, y: 0.02 }}
-        style={StyleSheet.absoluteFill}
-      />
 
       <Animated.View
         style={[
-          styles.orb,
-          styles.orbPrimary,
+          styles.blob,
+          styles.blobPrimary,
+          theme.shapes.cardA,
           {
-            backgroundColor: theme.colors.primary,
-            opacity: theme.isDark ? 0.25 : 0.14,
+            backgroundColor: theme.isDark ? 'rgba(131,148,118,0.16)' : 'rgba(93,112,82,0.14)',
             transform: [{ translateX }, { translateY }, { scale: primaryScale }],
           },
         ]}
       />
       <Animated.View
         style={[
-          styles.orb,
-          styles.orbAccent,
+          styles.blob,
+          styles.blobSecondary,
+          theme.shapes.cardC,
           {
-            backgroundColor: theme.colors.accent,
-            opacity: theme.isDark ? 0.18 : 0.12,
+            backgroundColor: theme.isDark ? 'rgba(193,140,93,0.14)' : 'rgba(193,140,93,0.16)',
             transform: [
-              { translateX: Animated.multiply(translateX, -0.7) },
-              { translateY },
-              { scale: accentScale },
+              { translateX: Animated.multiply(translateX, -0.6) },
+              { translateY: Animated.multiply(translateY, 0.7) },
+              { scale: secondaryScale },
             ],
           },
         ]}
@@ -129,41 +110,43 @@ export default function GradientBackdrop({
       <Animated.View
         pointerEvents="none"
         style={[
-          styles.lightSweep,
+          styles.wash,
           {
-            opacity: sweepOpacity,
-            transform: [{ translateX: sweepX }, { rotate: '18deg' }],
+            opacity: theme.isDark ? 0.16 : 0.24,
+            transform: [{ translateX: Animated.multiply(translateX, 0.8) }, { rotate: '-14deg' }],
           },
         ]}>
-        <LinearGradient
-          colors={[
-            'rgba(255,255,255,0)',
-            theme.isDark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.32)',
-            'rgba(255,255,255,0)',
-          ]}
-          end={{ x: 1, y: 1 }}
-          start={{ x: 0, y: 0 }}
-          style={StyleSheet.absoluteFill}
-        />
+        <LinearGradient colors={theme.gradients.hero} style={StyleSheet.absoluteFill} />
       </Animated.View>
-      <BlurView experimentalBlurMethod="dimezisBlurView" intensity={28} style={StyleSheet.absoluteFill} />
 
-      {withParticles &&
-        particles.map((particle) => (
-          <View
-            key={particle.id}
-            style={[
-              styles.particle,
-              {
-                backgroundColor: theme.isDark ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.42)',
-                height: particle.size,
-                left: particle.left,
-                top: particle.top,
-                width: particle.size,
-              },
-            ]}
-          />
-        ))}
+      {withParticles
+        ? specks.map((speck) => (
+            <View
+              key={speck.id}
+              style={[
+                styles.speck,
+                {
+                  backgroundColor: theme.colors.grain,
+                  height: speck.size,
+                  left: speck.left,
+                  opacity: speck.opacity,
+                  top: speck.top,
+                  width: speck.size,
+                },
+              ]}
+            />
+          ))
+        : null}
+
+      <View
+        pointerEvents="none"
+        style={[
+          styles.paperVeil,
+          {
+            backgroundColor: theme.isDark ? 'rgba(12, 13, 10, 0.12)' : 'rgba(255, 253, 247, 0.28)',
+          },
+        ]}
+      />
 
       {children}
     </View>
@@ -174,29 +157,33 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  orb: {
-    borderRadius: 999,
-    height: 280,
+  blob: {
     position: 'absolute',
-    width: 280,
   },
-  orbPrimary: {
+  blobPrimary: {
+    height: 260,
     left: -70,
-    top: 90,
+    top: 76,
+    width: 240,
   },
-  orbAccent: {
-    bottom: 80,
-    right: -50,
+  blobSecondary: {
+    bottom: 112,
+    height: 300,
+    right: -90,
+    width: 250,
   },
-  lightSweep: {
-    height: '135%',
-    left: -220,
+  wash: {
+    height: '120%',
+    left: -90,
     position: 'absolute',
-    top: -140,
-    width: 180,
+    top: 120,
+    width: '130%',
   },
-  particle: {
+  speck: {
     borderRadius: 999,
     position: 'absolute',
+  },
+  paperVeil: {
+    ...StyleSheet.absoluteFillObject,
   },
 });

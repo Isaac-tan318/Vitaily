@@ -1,5 +1,4 @@
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from '@react-navigation/native';
 import React, { useCallback, useMemo, useRef } from 'react';
 import {
@@ -18,9 +17,9 @@ import GradientBackdrop from '../components/layout/GradientBackdrop';
 import GlassPanel from '../components/ui/GlassPanel';
 import GlowButton from '../components/ui/GlowButton';
 import MetricCard from '../components/ui/MetricCard';
+import type { RootTabParamList } from '../navigation/types';
 import { useSession } from '../providers/SessionProvider';
 import { createTheme } from '../theme/tokens';
-import type { RootTabParamList } from '../navigation/types';
 
 type Props = BottomTabScreenProps<RootTabParamList, 'Home'>;
 
@@ -40,14 +39,9 @@ export default function HomeDashboardScreen({ navigation }: Props) {
     [dashboard],
   );
 
-  const parallaxTranslate = scrollY.interpolate({
-    inputRange: [0, 160],
-    outputRange: [0, -22],
-    extrapolate: 'clamp',
-  });
-  const reflectionTranslate = scrollY.interpolate({
-    inputRange: [0, 220],
-    outputRange: [-28, 20],
+  const titleOffset = scrollY.interpolate({
+    inputRange: [0, 120],
+    outputRange: [0, -10],
     extrapolate: 'clamp',
   });
 
@@ -59,65 +53,91 @@ export default function HomeDashboardScreen({ navigation }: Props) {
           onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
             useNativeDriver: true,
           })}
-          refreshControl={<RefreshControl refreshing={false} onRefresh={refreshDashboard} tintColor={theme.colors.accent} />}
+          refreshControl={
+            <RefreshControl
+              refreshing={false}
+              onRefresh={refreshDashboard}
+              tintColor={theme.colors.primary}
+            />
+          }
           scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}>
-          <Animated.View style={{ transform: [{ translateY: parallaxTranslate }] }}>
-            <GlassPanel style={styles.heroCard}>
-              <Animated.View
-                pointerEvents="none"
-                style={[styles.heroReflection, { transform: [{ translateY: reflectionTranslate }] }]}>
-                <LinearGradient
-                  colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.26)', 'rgba(255,255,255,0)']}
-                  end={{ x: 1, y: 1 }}
-                  start={{ x: 0, y: 0 }}
-                  style={StyleSheet.absoluteFill}
-                />
-              </Animated.View>
-              <Text style={[styles.eyebrow, { color: theme.colors.accent }]}>Daily Vital Check-In</Text>
-              <Text style={[styles.greeting, { color: theme.colors.text }]}>
-                Welcome back, {dashboard?.user.firstName ?? 'there'}.
-              </Text>
-              <Text style={[styles.subtitle, { color: theme.colors.textMuted }]}>
-                {dashboard?.latestAdvisory?.headline ??
-                  'Capture one minute of video, voice, and self-report data to refresh your trends and advisory.'}
-              </Text>
-
-              <View style={styles.heroStats}>
-                <View style={[styles.heroStat, { backgroundColor: theme.colors.surfaceStrong }]}>
-                  <Text style={[styles.heroStatValue, { color: theme.colors.text }]}>
-                    {dashboard?.user.streakDays ?? 0}
-                  </Text>
-                  <Text style={[styles.heroStatLabel, { color: theme.colors.textSoft }]}>day streak</Text>
-                </View>
-                <View style={[styles.heroStat, { backgroundColor: theme.colors.surfaceStrong }]}>
-                  <Text style={[styles.heroStatValue, { color: theme.colors.text }]}>
-                    {Math.round((dashboard?.stats.averageConfidence ?? 0.76) * 100)}%
-                  </Text>
-                  <Text style={[styles.heroStatLabel, { color: theme.colors.textSoft }]}>avg confidence</Text>
-                </View>
+          <Animated.View style={{ transform: [{ translateY: titleOffset }] }}>
+            <View style={styles.header}>
+              <View style={[styles.kickerPill, { backgroundColor: theme.colors.surfaceStrong, borderColor: theme.colors.surfaceBorder }]}>
+                <Text style={[styles.kickerLabel, { color: theme.colors.primary, fontFamily: theme.fonts.body }]}>
+                  Daily rhythm
+                </Text>
               </View>
-
-              <GlowButton
-                label="Start today's check-in"
-                onPress={() => navigation.navigate('CheckIn', { screen: 'CheckInIntro' })}
-              />
-            </GlassPanel>
+              <Text style={[styles.greeting, { color: theme.colors.text, fontFamily: theme.fonts.heading }]}>
+                Hello, {dashboard?.user.firstName ?? 'friend'}.
+              </Text>
+              <Text style={[styles.subtitle, { color: theme.colors.textMuted, fontFamily: theme.fonts.body }]}>
+                A softer read of how your body has been moving through the week.
+              </Text>
+            </View>
           </Animated.View>
 
+          <GlassPanel style={styles.heroCard}>
+            <Text style={[styles.heroEyebrow, { color: theme.colors.accent, fontFamily: theme.fonts.body }]}>
+              Today’s pulse
+            </Text>
+            <Text style={[styles.heroHeadline, { color: theme.colors.text, fontFamily: theme.fonts.heading }]}>
+              {dashboard?.latestAdvisory?.headline ?? 'Your next check-in is waiting.'}
+            </Text>
+            <Text style={[styles.heroBody, { color: theme.colors.textMuted, fontFamily: theme.fonts.body }]}>
+              {dashboard?.latestAdvisory?.primaryAdvisory ??
+                'Record a minute of video, voice, and self-report to refresh today’s wellness view.'}
+            </Text>
+
+            <View style={styles.statRow}>
+              <View style={[styles.statChip, theme.shapes.cardB, { backgroundColor: theme.colors.accentSoft }]}>
+                <Text style={[styles.statValue, { color: theme.colors.text, fontFamily: theme.fonts.heading }]}>
+                  {dashboard?.user.streakDays ?? 0}
+                </Text>
+                <Text style={[styles.statLabel, { color: theme.colors.textSoft, fontFamily: theme.fonts.body }]}>
+                  day streak
+                </Text>
+              </View>
+              <View style={[styles.statChip, theme.shapes.cardC, { backgroundColor: theme.colors.surface }]}>
+                <Text style={[styles.statValue, { color: theme.colors.text, fontFamily: theme.fonts.heading }]}>
+                  {Math.round((dashboard?.stats.averageConfidence ?? 0.76) * 100)}%
+                </Text>
+                <Text style={[styles.statLabel, { color: theme.colors.textSoft, fontFamily: theme.fonts.body }]}>
+                  average confidence
+                </Text>
+              </View>
+            </View>
+
+            <GlowButton
+              label="Start today’s check-in"
+              onPress={() => navigation.navigate('CheckIn', { screen: 'CheckInIntro' })}
+            />
+          </GlassPanel>
+
           {dashboard?.alerts?.length ? (
-            <GlassPanel>
-              <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Trend alert</Text>
-              <Text style={[styles.alertTitle, { color: theme.colors.text }]}>
+            <GlassPanel style={styles.alertCard}>
+              <Text style={[styles.sectionEyebrow, { color: theme.colors.accent, fontFamily: theme.fonts.body }]}>
+                Watch gently
+              </Text>
+              <Text style={[styles.sectionTitle, { color: theme.colors.text, fontFamily: theme.fonts.heading }]}>
                 {dashboard.alerts[0].title}
               </Text>
-              <Text style={[styles.alertBody, { color: theme.colors.textMuted }]}>
+              <Text style={[styles.sectionBody, { color: theme.colors.textMuted, fontFamily: theme.fonts.body }]}>
                 {dashboard.alerts[0].body}
               </Text>
             </GlassPanel>
           ) : null}
 
-          <TrendChart data={dashboard?.trends ?? []} />
+          <GlassPanel style={styles.chartCard}>
+            <Text style={[styles.sectionEyebrow, { color: theme.colors.primary, fontFamily: theme.fonts.body }]}>
+              Weekly terrain
+            </Text>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text, fontFamily: theme.fonts.heading }]}>
+              Trend lines over the last 7 days
+            </Text>
+            <TrendChart data={dashboard?.trends ?? []} />
+          </GlassPanel>
 
           {latestMetrics.length ? (
             <View style={styles.metricGrid}>
@@ -127,14 +147,16 @@ export default function HomeDashboardScreen({ navigation }: Props) {
             </View>
           ) : null}
 
-          <GlassPanel>
-            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Latest advisory</Text>
-            <Text style={[styles.advisoryHeadline, { color: theme.colors.text }]}>
+          <GlassPanel style={styles.advisoryCard}>
+            <Text style={[styles.sectionEyebrow, { color: theme.colors.primary, fontFamily: theme.fonts.body }]}>
+              Why today
+            </Text>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text, fontFamily: theme.fonts.heading }]}>
               {dashboard?.latestAdvisory?.headline ?? 'No advisory yet'}
             </Text>
-            <Text style={[styles.advisoryBody, { color: theme.colors.textMuted }]}>
-              {dashboard?.latestAdvisory?.primaryAdvisory ??
-                'Complete your first check-in to generate a personalized advisory from the latest structured signals.'}
+            <Text style={[styles.sectionBody, { color: theme.colors.textMuted, fontFamily: theme.fonts.body }]}>
+              {dashboard?.latestAdvisory?.whyToday ??
+                'Once you complete a check-in, this section will explain the patterns behind the guidance.'}
             </Text>
           </GlassPanel>
         </Animated.ScrollView>
@@ -152,83 +174,101 @@ const styles = StyleSheet.create({
     padding: 20,
     paddingBottom: 120,
   },
-  heroCard: {
-    marginTop: 10,
-    overflow: 'hidden',
+  header: {
+    marginTop: 8,
   },
-  heroReflection: {
-    height: 140,
-    left: -40,
-    position: 'absolute',
-    top: -84,
-    width: '145%',
+  kickerPill: {
+    alignSelf: 'flex-start',
+    borderRadius: 999,
+    borderWidth: 1,
+    marginBottom: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
   },
-  eyebrow: {
-    fontSize: 12,
+  kickerLabel: {
+    fontSize: 13,
     fontWeight: '800',
-    letterSpacing: 2,
-    textTransform: 'uppercase',
   },
   greeting: {
-    fontSize: 36,
-    fontWeight: '800',
-    letterSpacing: -1.2,
-    lineHeight: 40,
-    marginTop: 18,
+    fontSize: 38,
+    fontWeight: '700',
+    letterSpacing: -1.4,
+    lineHeight: 42,
   },
   subtitle: {
     fontSize: 15,
-    lineHeight: 23,
-    marginBottom: 20,
+    lineHeight: 24,
+    marginTop: 12,
+    maxWidth: 320,
+  },
+  heroCard: {
+    marginTop: 6,
+  },
+  heroEyebrow: {
+    fontSize: 13,
+    fontWeight: '800',
+    marginBottom: 10,
+  },
+  heroHeadline: {
+    fontSize: 31,
+    fontWeight: '700',
+    letterSpacing: -1.1,
+    lineHeight: 36,
+  },
+  heroBody: {
+    fontSize: 15,
+    lineHeight: 24,
+    marginBottom: 18,
     marginTop: 14,
   },
-  heroStats: {
+  statRow: {
     flexDirection: 'row',
     gap: 12,
     marginBottom: 18,
   },
-  heroStat: {
-    borderRadius: 20,
+  statChip: {
     flex: 1,
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
   },
-  heroStatValue: {
+  statValue: {
     fontSize: 24,
-    fontWeight: '800',
+    fontWeight: '700',
   },
-  heroStatLabel: {
+  statLabel: {
     fontSize: 12,
-    marginTop: 6,
+    lineHeight: 18,
+    marginTop: 4,
   },
-  sectionTitle: {
-    fontSize: 18,
+  alertCard: {
+    paddingTop: 2,
+  },
+  chartCard: {
+    gap: 12,
+  },
+  advisoryCard: {
+    paddingTop: 2,
+  },
+  sectionEyebrow: {
+    fontSize: 13,
     fontWeight: '800',
     marginBottom: 10,
   },
-  alertTitle: {
-    fontSize: 16,
+  sectionTitle: {
+    fontSize: 26,
     fontWeight: '700',
-    lineHeight: 22,
+    letterSpacing: -0.9,
+    lineHeight: 31,
   },
-  alertBody: {
-    fontSize: 14,
-    lineHeight: 21,
-    marginTop: 8,
+  sectionBody: {
+    fontSize: 15,
+    lineHeight: 24,
+    marginTop: 12,
   },
   metricGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 12,
     justifyContent: 'space-between',
-  },
-  advisoryHeadline: {
-    fontSize: 18,
-    fontWeight: '700',
-    lineHeight: 24,
-  },
-  advisoryBody: {
-    fontSize: 15,
-    lineHeight: 23,
-    marginTop: 10,
   },
 });

@@ -9,12 +9,15 @@ class Settings(BaseSettings):
     jwt_secret: str
     access_token_minutes: int = 60
     refresh_token_days: int = 30
-    demo_access_code: str = 'vitaily-demo'
     google_client_ids: str = ''
     apple_bundle_id: str = ''
-    storage_connection_string: str
-    storage_container: str = 'raw-checkins'
+    queue_connection_string: str = ''
+    storage_connection_string: str = ''
     queue_name: str = 'checkins'
+    r2_account_id: str = ''
+    r2_access_key_id: str = ''
+    r2_secret_access_key: str = ''
+    r2_bucket: str = 'vitaily'
     openrouter_api_key: str = ''
     openrouter_model: str = 'openai/gpt-oss-120b:free'
     openrouter_fallback_model: str = 'openrouter/free'
@@ -31,6 +34,25 @@ class Settings(BaseSettings):
         if self.allowed_origins.strip() == '*':
             return ['*']
         return [item.strip() for item in self.allowed_origins.split(',') if item.strip()]
+
+    @property
+    def resolved_queue_connection_string(self) -> str:
+        return self.queue_connection_string or self.storage_connection_string
+
+    @property
+    def has_r2_config(self) -> bool:
+        return all(
+            [
+                self.r2_account_id,
+                self.r2_access_key_id,
+                self.r2_secret_access_key,
+                self.r2_bucket,
+            ]
+        )
+
+    @property
+    def r2_endpoint_url(self) -> str:
+        return f'https://{self.r2_account_id}.r2.cloudflarestorage.com'
 
 
 @lru_cache

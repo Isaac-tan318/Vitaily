@@ -1,4 +1,3 @@
-import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Google from 'expo-auth-session/providers/google';
 import * as SecureStore from 'expo-secure-store';
 import { makeRedirectUri } from 'expo-auth-session';
@@ -22,8 +21,12 @@ type SessionContextValue = {
   isAuthenticating: boolean;
   dashboard: DashboardResponse | null;
   googlePromptAsync: () => Promise<void>;
-  signInWithApple: () => Promise<void>;
-  signInWithDemo: () => Promise<void>;
+  signInWithPassword: (payload: { email: string; password: string }) => Promise<void>;
+  registerWithPassword: (payload: {
+    firstName: string;
+    email: string;
+    password: string;
+  }) => Promise<void>;
   refreshDashboard: () => Promise<void>;
   completeSurvey: (payload: {
     motivation: string;
@@ -50,17 +53,22 @@ export function SessionProvider({ children }: React.PropsWithChildren) {
   const [isBootstrapping, setIsBootstrapping] = useState(true);
   const [isAuthenticating, setIsAuthenticating] = useState(false);
 
-  const [, googleResponse, googlePromptAsync] = Google.useIdTokenAuthRequest(
-    {
-      iosClientId: env.googleIosClientId || undefined,
-      androidClientId: env.googleAndroidClientId || undefined,
-      webClientId: env.googleWebClientId || undefined,
-      redirectUri: makeRedirectUri({
-        native: 'vitaily://oauthredirect',
-      }),
-      scopes: ['openid', 'profile', 'email'],
-    },
-  );
+  const redirectUri =
+    Platform.OS === 'web'
+      ? undefined
+      : makeRedirectUri({
+          native: 'vitaily://oauthredirect',
+          scheme: 'vitaily',
+          path: 'oauthredirect',
+        });
+
+  const [, googleResponse, promptGoogleAsync] = Google.useIdTokenAuthRequest({
+    iosClientId: env.googleIosClientId || undefined,
+    androidClientId: env.googleAndroidClientId || undefined,
+    webClientId: Platform.OS === 'web' ? env.googleWebClientId || undefined : undefined,
+    redirectUri,
+    scopes: ['openid', 'profile', 'email'],
+  });
 
   useEffect(() => {
     async function bootstrap() {
@@ -123,43 +131,40 @@ export function SessionProvider({ children }: React.PropsWithChildren) {
     setDashboard(latestDashboard);
   }
 
-  const signInWithApple = useCallback(async () => {
-    if (Platform.OS !== 'ios') {
-      return;
-    }
-
+  const signInWithPassword = useCallback(async (payload: { email: string; password: string }) => {
     setIsAuthenticating(true);
     try {
-      const credential = await AppleAuthentication.signInAsync({
-        requestedScopes: [
-          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
-          AppleAuthentication.AppleAuthenticationScope.EMAIL,
-        ],
-      });
+      const auth = await apiClient.signInWithPassword(payload.email, payload.password);
+      await applyAuth(auth);
+    } finally {
+      setIsAuthenticating(false);
+    }
+  }, []);
 
-      if (!credential.identityToken) {
-        throw new Error('Missing Apple identity token.');
+  const registerWithPassword = useCallback(
+    async (payload: { firstName: string; email: string; password: string }) => {
+      setIsAuthenticating(true);
+      try {
+        const auth = await apiClient.registerWithPassword(
+          payload.firstName,
+          payload.email,
+          payload.password,
+        );
+        await applyAuth(auth);
+      } finally {
+        setIsAuthenticating(false);
       }
+    },
+    [],
+  );
 
-      const auth = await apiClient.signInWithApple(
-        credential.identityToken,
-        credential.authorizationCode,
-      );
-      await applyAuth(auth);
-    } finally {
-      setIsAuthenticating(false);
+  const googlePromptAsync = useCallback(async () => {
+    if (Platform.OS === 'web') {
+      throw new Error('Google sign-in is only enabled in the iOS or Android app build.');
     }
-  }, []);
 
-  const signInWithDemo = useCallback(async () => {
-    setIsAuthenticating(true);
-    try {
-      const auth = await apiClient.signInWithDemo(env.demoAccessCode);
-      await applyAuth(auth);
-    } finally {
-      setIsAuthenticating(false);
-    }
-  }, []);
+    await promptGoogleAsync();
+  }, [promptGoogleAsync]);
 
   const refreshDashboard = useCallback(async () => {
     if (!session) {
@@ -196,11 +201,9 @@ export function SessionProvider({ children }: React.PropsWithChildren) {
       isBootstrapping,
       isAuthenticating,
       dashboard,
-      googlePromptAsync: async () => {
-        await googlePromptAsync();
-      },
-      signInWithApple,
-      signInWithDemo,
+      googlePromptAsync,
+      signInWithPassword,
+      registerWithPassword,
       refreshDashboard,
       completeSurvey,
       signOut,
@@ -213,8 +216,8 @@ export function SessionProvider({ children }: React.PropsWithChildren) {
       session,
       completeSurvey,
       refreshDashboard,
-      signInWithApple,
-      signInWithDemo,
+      signInWithPassword,
+      registerWithPassword,
       signOut,
     ],
   );

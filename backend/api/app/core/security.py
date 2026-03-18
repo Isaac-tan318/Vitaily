@@ -8,6 +8,7 @@ import httpx
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
+from passlib.context import CryptContext
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -16,6 +17,7 @@ from app.db.database import get_db
 from app.models import AuthIdentity, RefreshToken, User
 
 security_scheme = HTTPBearer(auto_error=False)
+password_context = CryptContext(schemes=['bcrypt'], deprecated='auto')
 
 
 def _now() -> datetime:
@@ -113,6 +115,21 @@ async def _fetch_jwks(url: str) -> list[dict[str, Any]]:
         return response.json()['keys']
 
 
+def normalize_email(email: str) -> str:
+    value = email.strip().lower()
+    if '@' not in value:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail='Valid email is required')
+    return value
+
+
+def hash_password(password: str) -> str:
+    return password_context.hash(password)
+
+
+def verify_password(password: str, password_hash: str) -> bool:
+    return password_context.verify(password, password_hash)
+
+
 def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(security_scheme),
     db: Session = Depends(get_db),
@@ -136,10 +153,60 @@ def upsert_identity(db: Session, provider: str, subject: str, email: str | None,
         if user:
             return user
 
-    user = User(email=email, first_name=first_name or 'Friend')
-    db.add(user)
-    db.flush()
-    db.add(AuthIdentity(user_id=user.id, provider=provider, subject=subject, email=email))
+    normalized_email = normalize_email(email) if email else None
+    user = db.scalar(select(User).where(User.email == normalized_email)) if normalized_email else None
+    if not user:
+        user = User(email=normalized_email, first_name=first_name or 'Friend')
+        db.add(user)
+        db.flush()
+    elif first_name and user.first_name == 'Friend':
+        user.first_name = first_name
+
+    db.add(AuthIdentity(user_id=user.id, provider=provider, subject=subject, email=normalized_email))
     db.commit()
     db.refresh(user)
+    return user
+
+
+def register_password_user(db: Session, email: str, password: str, first_name: str) -> User:
+    normalized_email = normalize_email(email)
+    existing_identity = db.scalar(
+        select(AuthIdentity).where(AuthIdentity.provider == 'password', AuthIdentity.subject == normalized_email)
+    )
+    if existing_identity:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail='Account already exists')
+
+    user = db.scalar(select(User).where(User.email == normalized_email))
+    if not user:
+        user = User(email=normalized_email, first_name=first_name.strip() or 'Friend')
+        db.add(user)
+        db.flush()
+    elif first_name.strip() and user.first_name == 'Friend':
+        user.first_name = first_name.strip()
+
+    db.add(
+        AuthIdentity(
+            user_id=user.id,
+            provider='password',
+            subject=normalized_email,
+            email=normalized_email,
+            password_hash=hash_password(password),
+        )
+    )
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def authenticate_password_user(db: Session, email: str, password: str) -> User:
+    normalized_email = normalize_email(email)
+    identity = db.scalar(
+        select(AuthIdentity).where(AuthIdentity.provider == 'password', AuthIdentity.subject == normalized_email)
+    )
+    if not identity or not identity.password_hash or not verify_password(password, identity.password_hash):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='Invalid email or password')
+
+    user = db.get(User, identity.user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='User not found')
     return user

@@ -5,7 +5,8 @@ This is the single setup document for the project.
 Official deployment model:
 
 - local: only the mobile app build on your Mac
-- Azure: API, worker, database, blob storage, queue, telemetry
+- Azure: API, worker, database, queue, telemetry
+- Cloudflare R2: media object storage
 
 No local backend is part of the official flow.
 
@@ -32,8 +33,7 @@ Azure:
 - Azure Container Apps environment
 - Azure Container App for the API
 - Azure Container Apps Job for the ML worker
-- Azure Storage Account
-- Blob container for raw uploads
+- Azure Storage Account for queueing
 - Queue for processing jobs
 - Azure PostgreSQL Flexible Server
 - Log Analytics
@@ -43,6 +43,7 @@ External providers:
 - Google OAuth
 - Apple Sign In
 - OpenRouter
+- Cloudflare R2
 
 Code paths:
 - Mobile config: [/Users/jafanz/Documents/swyft/Vitaily/app.config.ts](/Users/jafanz/Documents/swyft/Vitaily/app.config.ts#L1)
@@ -56,17 +57,21 @@ Pick these values first and keep them identical everywhere:
 
 - Bundle ID: `com.yourteam.vitaily`
 - Android package: `com.yourteam.vitaily`
-- Demo access code: `vitaily-demo`
 - Azure resource group: `vitaily-rg`
-- Azure location: `southeastasia`
+- Azure location: use a region your subscription allows
 - Azure prefix: `vitaily`
 - Postgres admin username: `vitailyadmin`
 - Postgres admin password: choose your own
 - JWT secret: a long random string
+- Cloudflare account ID
+- Cloudflare R2 access key ID
+- Cloudflare R2 secret access key
+- Cloudflare R2 bucket: `vitaily`
 
 Recommended:
 - use the same string for bundle ID and Android package
 - do not use `com.vitaily.app` unless you actually own that identifier
+- for Azure for Students, do not assume `southeastasia` will work; set `AZURE_LOCATION` to an allowed student-subscription region
 
 ## 2. Install the Required Tools on Your Mac
 
@@ -253,7 +258,23 @@ OPENROUTER_FALLBACK_MODEL=openrouter/free
 
 Never put the OpenRouter key in Expo public env.
 
-## 8. Fill Your Local App Env
+## 8. Configure Cloudflare R2
+
+Open the Cloudflare dashboard and create:
+
+1. an R2 bucket named `vitaily`
+2. an R2 access key pair with read and write access to that bucket
+
+You need these values:
+
+- `r2AccountId`
+- `r2AccessKeyId`
+- `r2SecretAccessKey`
+- `r2Bucket`
+
+These do not go into the Expo app. They go into the Azure parameter file so the Azure API and worker can talk to R2.
+
+## 9. Fill Your Local App Env
 
 Edit [/Users/jafanz/Documents/swyft/Vitaily/.env](/Users/jafanz/Documents/swyft/Vitaily/.env#L1) so it ends up like this:
 
@@ -265,7 +286,6 @@ EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID=YOUR_ANDROID_CLIENT_ID
 EXPO_PUBLIC_BUNDLE_ID=com.yourteam.vitaily
 EXPO_PUBLIC_ANDROID_PACKAGE=com.yourteam.vitaily
 EXPO_PUBLIC_EAS_PROJECT_ID=
-EXPO_PUBLIC_DEMO_ACCESS_CODE=vitaily-demo
 ```
 
 Notes:
@@ -273,7 +293,7 @@ Notes:
 - `EXPO_PUBLIC_API_URL` should point to Azure if you want cloud-native testing on your Mac.
 - `EXPO_PUBLIC_EAS_PROJECT_ID` is only needed when you move to EAS cloud builds or TestFlight.
 
-## 9. Fill Your Azure Parameter File
+## 10. Fill Your Azure Parameter File
 
 Edit [/Users/jafanz/Documents/swyft/Vitaily/infra/azure/parameters.example.json](/Users/jafanz/Documents/swyft/Vitaily/infra/azure/parameters.example.json#L1):
 
@@ -288,7 +308,10 @@ Edit [/Users/jafanz/Documents/swyft/Vitaily/infra/azure/parameters.example.json]
     "openrouterApiKey": { "value": "sk-or-v1-..." },
     "googleClientIds": { "value": "WEB_CLIENT_ID,IOS_CLIENT_ID,ANDROID_CLIENT_ID" },
     "appleBundleId": { "value": "com.yourteam.vitaily" },
-    "demoAccessCode": { "value": "vitaily-demo" },
+    "r2AccountId": { "value": "YOUR_CLOUDFLARE_ACCOUNT_ID" },
+    "r2AccessKeyId": { "value": "YOUR_R2_ACCESS_KEY_ID" },
+    "r2SecretAccessKey": { "value": "YOUR_R2_SECRET_ACCESS_KEY" },
+    "r2Bucket": { "value": "vitaily" },
     "developerIp": { "value": "YOUR_PUBLIC_IP_OR_EMPTY" },
     "jwtSecret": { "value": "YOUR_LONG_RANDOM_SECRET" }
   }
@@ -303,19 +326,22 @@ What each field does:
 - `openrouterApiKey`: server-side LLM key
 - `googleClientIds`: the 3 Google OAuth client IDs, comma-separated
 - `appleBundleId`: app bundle identifier for Apple token verification
-- `demoAccessCode`: the demo account access code exposed in the mobile app
+- `r2AccountId`: your Cloudflare account ID
+- `r2AccessKeyId`: Cloudflare R2 access key ID
+- `r2SecretAccessKey`: Cloudflare R2 secret access key
+- `r2Bucket`: the R2 bucket name for uploaded media
 - `developerIp`: optional firewall rule to let your laptop connect directly to Postgres
 - `jwtSecret`: used by API and worker for auth/session token signing
 
 This parameter file is the source of truth for the Azure backend deployment.
 
-## 10. Deploy Azure Infrastructure
+## 11. Deploy Azure Infrastructure
 
 Log in and create the resource group:
 
 ```bash
 az login
-az group create --name vitaily-rg --location southeastasia
+az group create --name vitaily-rg --location YOUR_ALLOWED_REGION
 ```
 
 Fast path:
@@ -324,51 +350,84 @@ Fast path:
 npm run deploy:azure
 ```
 
+The deploy script now does this automatically:
+
+1. deploys base Azure infra without runtime workloads
+2. builds `vitaily-api:latest` and `vitaily-worker:latest` into ACR
+3. redeploys with the API Container App and worker job enabled
+
 Manual path:
 
 ```bash
 az deployment group create \
   --resource-group vitaily-rg \
   --template-file infra/azure/main.bicep \
+  --parameters deployRuntime=false \
   --parameters @infra/azure/parameters.example.json
 ```
 
-This creates:
+The first phase creates:
 
 - Azure Container Registry
 - Azure Container Apps environment
-- API Container App
-- Worker Container Apps Job
-- Azure Storage account
-- Blob container `raw-checkins`
+- Azure Storage account for queueing
 - Queue `checkins`
 - Azure PostgreSQL Flexible Server
 - Log Analytics workspace
 - Application Insights
 
-The deployed API also receives `DEMO_ACCESS_CODE` from the `demoAccessCode` Azure parameter.
+Then build both images into ACR and run the deployment again with:
 
-## 11. Important Azure Infra Details Already Wired
+```bash
+az deployment group create \
+  --resource-group vitaily-rg \
+  --template-file infra/azure/main.bicep \
+  --parameters deployRuntime=true \
+  --parameters @infra/azure/parameters.example.json
+```
+
+The second phase creates:
+
+- API Container App
+- Worker Container Apps Job
+
+Azure for Students note:
+
+- region availability is subscription-specific
+- if deployment says provisioning is restricted in the region, change `AZURE_LOCATION` and recreate the resource group in an allowed region
+- cheapest working template defaults:
+- PostgreSQL SKU `Standard_B1ms`
+- API min replicas `0`
+- API max replicas `1`
+
+The deployed API and worker also receive:
+
+- `R2_ACCOUNT_ID`
+- `R2_ACCESS_KEY_ID`
+- `R2_SECRET_ACCESS_KEY`
+- `R2_BUCKET`
+
+## 12. Important Azure Infra Details Already Wired
 
 The Azure template in [/Users/jafanz/Documents/swyft/Vitaily/infra/azure/main.bicep](/Users/jafanz/Documents/swyft/Vitaily/infra/azure/main.bicep#L1) already sets:
 
 - Postgres version: `16`
-- Postgres SKU: `B_Standard_B1ms`
+- Postgres SKU: `Standard_B1ms`
 - Postgres storage: `32 GB`
 - Postgres backup retention: `7 days`
 - Postgres public network access: enabled
 - Postgres database name: `vitaily`
-- Blob container name: `raw-checkins`
 - Queue name: `checkins`
 - API ingress: enabled on port `8000`
 - Worker schedule: every minute
+- Media object storage: Cloudflare R2 bucket from deployment parameters
 
 Firewall rules already included:
 
 - `AllowAzureServices`
 - optional `AllowDeveloperIp` when `developerIp` is provided
 
-## 12. Build and Push the API and Worker Images
+## 13. Build and Push the API and Worker Images
 
 After the first Azure deploy, build the containers into ACR.
 
@@ -403,7 +462,7 @@ az deployment group create \
   --parameters @infra/azure/parameters.example.json
 ```
 
-## 13. Get the Azure Outputs You Need
+## 14. Get the Azure Outputs You Need
 
 The Bicep stack outputs:
 
@@ -411,7 +470,6 @@ The Bicep stack outputs:
 - `registryServer`
 - `postgresHost`
 - `storageAccountName`
-- `storageContainerName`
 - `queueName`
 
 Use `apiUrl` as:
@@ -420,7 +478,7 @@ Use `apiUrl` as:
 EXPO_PUBLIC_API_URL=https://YOUR_API_NAME.azurecontainerapps.io
 ```
 
-## 14. Azure Portal Checklist
+## 15. Azure Portal Checklist
 
 Check these after deployment.
 
@@ -429,14 +487,14 @@ Container App `api`:
 - target port `8000`
 - external URL exists
 - image is `vitaily-api:latest`
-- env values are present for database, Google IDs, Apple bundle, storage
-- secrets exist for JWT, OpenRouter, storage connection string
+- env values are present for database, Google IDs, Apple bundle, queue, and R2
+- secrets exist for JWT, OpenRouter, Azure queue connection string, and R2 secret access key
 
 Container Apps Job `worker`:
 - image is `vitaily-worker:latest`
 - schedule runs every minute
-- env values exist for database and storage
-- secrets exist for JWT, OpenRouter, storage connection string
+- env values exist for database, queue, and R2
+- secrets exist for JWT, OpenRouter, Azure queue connection string, and R2 secret access key
 
 PostgreSQL Flexible Server:
 - server exists
@@ -445,13 +503,16 @@ PostgreSQL Flexible Server:
 - `AllowDeveloperIp` exists if you supplied your IP
 
 Storage account:
-- blob container `raw-checkins` exists
 - queue `checkins` exists
+
+Cloudflare R2:
+- bucket `vitaily` exists
+- access key pair is active
 
 Application Insights:
 - resource exists
 
-## 15. Local Files That Matter for Cloud-Native Testing
+## 16. Local Files That Matter for Cloud-Native Testing
 
 For the Azure-only flow, you need:
 
@@ -463,7 +524,7 @@ Important:
 - Azure runtime envs are injected from Bicep parameters.
 - The mobile app is the only thing running locally in the official setup.
 
-## 16. Run the App on Your Mac Against Azure
+## 17. Run the App on Your Mac Against Azure
 
 You do not need local Docker for the official setup.
 
@@ -487,10 +548,10 @@ sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer
 sudo xcodebuild -runFirstLaunch
 ```
 
-## 17. Full End-to-End Test Checklist
+## 18. Full End-to-End Test Checklist
 
 1. Open the app on simulator or device.
-2. Sign in with Google, Apple, or demo access code.
+2. Sign in with Google or email/password.
 3. Complete consent.
 4. Complete onboarding survey.
 5. Start daily check-in.
@@ -502,7 +563,7 @@ sudo xcodebuild -runFirstLaunch
 11. Verify HR, RR, fatigue, stress, confidence, trends, and advisory render.
 12. Verify dashboard updates after refresh.
 
-## 18. Exact Values Summary
+## 19. Exact Values Summary
 
 App callback / redirect values:
 
@@ -519,9 +580,8 @@ Database settings:
 
 Storage settings:
 
-- blob container: `raw-checkins`
-- queue: `checkins`
-- demo access code source: Azure parameter `demoAccessCode`
+- media bucket: `vitaily` on Cloudflare R2
+- queue: `checkins` on Azure Storage Queue
 
 Backend API port:
 
@@ -539,7 +599,7 @@ LLM fallback:
 
 - `openrouter/free`
 
-## 19. The Shortest Working Path
+## 20. The Shortest Working Path
 
 If your goal is just to see the app working on your Mac as fast as possible:
 
@@ -547,11 +607,12 @@ If your goal is just to see the app working on your Mac as fast as possible:
 2. Create Google iOS, Android, and Web OAuth clients
 3. Create Apple App ID with Sign In with Apple
 4. Create OpenRouter key
-5. Fill `infra/azure/parameters.example.json`
-6. Run the Azure deployment
-7. Run the two `az acr build` commands
-8. Redeploy the Bicep stack
-9. Copy Azure `apiUrl` into [/Users/jafanz/Documents/swyft/Vitaily/.env](/Users/jafanz/Documents/swyft/Vitaily/.env#L1)
-10. Run `npm run ios:dev`
+5. Create Cloudflare R2 bucket and access keys
+6. Fill `infra/azure/parameters.example.json`
+7. Run the Azure deployment
+8. Run the two `az acr build` commands
+9. Redeploy the Bicep stack
+10. Copy Azure `apiUrl` into [/Users/jafanz/Documents/swyft/Vitaily/.env](/Users/jafanz/Documents/swyft/Vitaily/.env#L1)
+11. Run `npm run ios:dev`
 
 That is the main path.

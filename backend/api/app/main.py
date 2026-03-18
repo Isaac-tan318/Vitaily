@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 
 from app.core.config import settings
 from app.db.database import Base, engine
@@ -15,6 +16,10 @@ from app.services.storage import ensure_storage_ready
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(bind=engine)
+    with engine.begin() as connection:
+        connection.execute(
+            text('ALTER TABLE auth_identities ADD COLUMN IF NOT EXISTS password_hash VARCHAR(255)')
+        )
     ensure_storage_ready()
     yield
 
